@@ -2,7 +2,7 @@ import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { ordersAPI, resolveMediaUrl } from '../api';
+import { authAPI, ordersAPI, resolveMediaUrl } from '../api';
 import { Trash2, Minus, Plus, ShoppingBag } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -13,6 +13,13 @@ export default function Cart() {
   const [showCheckout, setShowCheckout] = useState(false);
   const [form, setForm] = useState({ delivery_address: '', delivery_pincode: '', payment_method: 'cod', notes: '' });
   const [placing, setPlacing] = useState(false);
+  const [deliveryCheck, setDeliveryCheck] = useState(null);
+  const [checkingDelivery, setCheckingDelivery] = useState(false);
+  const [deliveryError, setDeliveryError] = useState('');
+  const farmerIds = [...new Set(cart.map(i => i.product.farmer))];
+  const farmerId = farmerIds.length === 1 ? farmerIds[0] : null;
+  const currentDelivery = deliveryCheck?.pincode === form.delivery_pincode ? deliveryCheck : null;
+  const deliveryFee = currentDelivery?.available ? Number(currentDelivery.delivery_fee) : 0;
 
   // Auto-scroll when navigating from AI assistant
   useEffect(() => {
@@ -29,7 +36,7 @@ export default function Cart() {
       <div className="empty-state">
         <div className="empty-state-icon">🛒</div>
         <h3 style={{ marginBottom: '0.5rem' }}>Your cart is empty</h3>
-        <p style={{ marginBottom: '1.5rem', color: '#6b7280' }}>Add fresh mangoes from our farm!</p>
+        <p style={{ marginBottom: '1.5rem', color: '#6b7280' }}>Add fresh mangoes or mango pickles to your cart.</p>
         <Link to="/products" className="btn btn-primary">Browse Mangoes 🥭</Link>
       </div>
     </div>
@@ -38,6 +45,10 @@ export default function Cart() {
   const handleOrder = async (e) => {
     e.preventDefault();
     if (!user) { navigate('/login'); return; }
+    if (!currentDelivery?.available) {
+      setDeliveryError('Check delivery availability for this PIN before placing your order.');
+      return;
+    }
     setPlacing(true);
     try {
       const items = cart.map(i => ({ product_id: i.product.id, quantity: i.qty }));
@@ -46,12 +57,38 @@ export default function Cart() {
       toast.success('Order placed successfully! 🎉');
       navigate(`/orders/${res.data.id}`);
     } catch (err) {
-      toast.error(err.response?.data?.error || 'Failed to place order');
+      const data = err.response?.data;
+      const message = data?.error || data?.delivery_pincode?.[0] || 'Failed to place order';
+      toast.error(message);
     } finally { setPlacing(false); }
   };
 
+  const handleCheckDelivery = async () => {
+    if (!/^[1-9]\d{5}$/.test(form.delivery_pincode)) {
+      setDeliveryError('Enter a valid six-digit Indian PIN code.');
+      setDeliveryCheck(null);
+      return;
+    }
+    if (!farmerId) {
+      setDeliveryError('Your cart must contain products from one farmer.');
+      return;
+    }
+    setCheckingDelivery(true);
+    setDeliveryError('');
+    try {
+      const response = await authAPI.checkFarmerDelivery(farmerId, form.delivery_pincode);
+      setDeliveryCheck({ pincode: form.delivery_pincode, ...response.data });
+    } catch (error) {
+      setDeliveryCheck(null);
+      setDeliveryError(
+        error.response?.data?.pincode?.[0] || 'Could not check delivery coverage. Please try again.',
+      );
+    } finally {
+      setCheckingDelivery(false);
+    }
+  };
+
   // Check if all from same farmer
-  const farmerIds = [...new Set(cart.map(i => i.product.farmer))];
   const multifarmer = farmerIds.length > 1;
 
   return (
@@ -110,7 +147,7 @@ export default function Cart() {
             ))}
             <hr className="divider" />
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem', fontSize: '0.9rem', color: '#6b7280' }}>
-              <span>Delivery</span><span style={{ color: '#6b7280', fontWeight: 600 }}>Confirm with farmer</span>
+              <span>Delivery</span><span style={{ color: '#6b7280', fontWeight: 600 }}>Check PIN at checkout</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: '1.2rem', marginBottom: '1.5rem' }}>
               <span>Total</span><span style={{ color: '#2d6a4f' }}>₹{total.toFixed(0)}</span>
@@ -136,8 +173,20 @@ export default function Cart() {
               </div>
               <div className="form-group">
                 <label className="form-label">Pincode</label>
-                <input className="form-control" inputMode="numeric" pattern="[0-9]{6}" value={form.delivery_pincode} onChange={e => setForm({...form, delivery_pincode: e.target.value.replace(/\D/g, '').slice(0, 6)})} placeholder="600001" required maxLength={6} />
-                <small className="checkout-note">Delivery coverage is not configured yet. Confirm serviceability and any delivery charge with the farmer.</small>
+                <input className="form-control" inputMode="numeric" pattern="[1-9][0-9]{5}" value={form.delivery_pincode} onChange={e => setForm({...form, delivery_pincode: e.target.value.replace(/\D/g, '').slice(0, 6)})} placeholder="600001" required maxLength={6} />
+                <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: '0.6rem' }} onClick={handleCheckDelivery} disabled={checkingDelivery}>
+                  {checkingDelivery ? 'Checking...' : 'Check delivery availability'}
+                </button>
+                {currentDelivery && (
+                  <small className="checkout-note" role="status">
+                    {currentDelivery.available
+                      ? `Delivery available · ${deliveryFee > 0 ? `₹${deliveryFee.toFixed(2)} fee` : 'Free delivery'} · Estimated within ${currentDelivery.estimated_delivery_days} day(s).`
+                      : currentDelivery.configured
+                        ? 'This farmer does not deliver to this PIN code.'
+                        : 'This farmer has not configured delivery coverage yet.'}
+                  </small>
+                )}
+                {deliveryError && <small className="checkout-note" role="alert">{deliveryError}</small>}
               </div>
               <div className="form-group">
                 <label className="form-label">Payment method</label>
@@ -148,12 +197,24 @@ export default function Cart() {
                 <input className="form-control" value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} placeholder="Delivery instructions..." />
               </div>
               <div style={{ background: '#f0fdf4', padding: '1rem', borderRadius: '10px', marginBottom: '1.5rem', fontSize: '0.9rem' }}>
-                <strong>Product total: ₹{total.toFixed(0)}</strong>
-                <span className="checkout-note">Delivery charges, if any, must be confirmed with the farmer.</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <span>Products</span><strong>₹{total.toFixed(2)}</strong>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.4rem' }}>
+                  <span>Delivery</span>
+                  <strong>{currentDelivery?.available ? (deliveryFee ? `₹${deliveryFee.toFixed(2)}` : 'Free') : 'Check PIN'}</strong>
+                </div>
+                <hr className="divider" />
+                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                  <strong>Total</strong><strong>₹{(total + deliveryFee).toFixed(2)}</strong>
+                </div>
+                {currentDelivery?.available && (
+                  <span className="checkout-note">Estimated delivery: within {currentDelivery.estimated_delivery_days} day(s).</span>
+                )}
               </div>
               <div style={{ display: 'flex', gap: '1rem' }}>
                 <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowCheckout(false)}>Back</button>
-                <button className="btn btn-primary" style={{ flex: 2 }} disabled={placing}>{placing ? 'Placing...' : '🎉 Place Order'}</button>
+                <button className="btn btn-primary" style={{ flex: 2 }} disabled={placing || !currentDelivery?.available}>{placing ? 'Placing...' : '🎉 Place Order'}</button>
               </div>
             </form>
           </div>

@@ -4,11 +4,22 @@ import { productsAPI, resolveMediaUrl } from '../api';
 import { ImagePlus, RotateCcw, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 
+const FRESH_MANGO_UNITS = [
+  ['kg', 'Kilogram (kg)'],
+  ['box', 'Box'],
+  ['dozen', 'Dozen'],
+  ['piece', 'Piece'],
+];
+const PICKLE_UNITS = [
+  ['jar', 'Jar'],
+  ['pack', 'Pack'],
+];
+
 export default function AddProduct() {
   const { id } = useParams();
   const isEdit = Boolean(id);
   const navigate = useNavigate();
-  const [form, setForm] = useState({ name: '', category: 'alphonso', description: '', price_per_unit: '', unit: 'kg', stock: '', min_order_qty: 1, is_organic: false, harvest_date: '', is_available: true });
+  const [form, setForm] = useState({ name: '', product_type: 'fresh_mango', category: 'alphonso', description: '', price_per_unit: '', unit: 'kg', stock: '', min_order_qty: 1, is_organic: false, harvest_date: '', is_available: true });
   const [loading, setLoading] = useState(false);
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState('');
@@ -25,7 +36,7 @@ export default function AddProduct() {
     if (isEdit) {
       productsAPI.detail(id).then(res => {
         const p = res.data;
-        setForm({ name: p.name, category: p.category, description: p.description, price_per_unit: p.price_per_unit, unit: p.unit, stock: p.stock, min_order_qty: p.min_order_qty, is_organic: p.is_organic, harvest_date: p.harvest_date || '', is_available: p.is_available });
+        setForm({ name: p.name, product_type: p.product_type, category: p.category, description: p.description, price_per_unit: p.price_per_unit, unit: p.unit, stock: p.stock, min_order_qty: p.min_order_qty, is_organic: p.is_organic, harvest_date: p.harvest_date || '', is_available: p.is_available });
         const currentImage = resolveMediaUrl(p.image) || '';
         setOriginalImage(currentImage);
         setImagePreview(currentImage);
@@ -35,6 +46,18 @@ export default function AddProduct() {
   }, [id, isEdit]);
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+  const changeProductType = event => {
+    const productType = event.target.value;
+    setForm(current => ({
+      ...current,
+      product_type: productType,
+      category: productType === 'fresh_mango' ? (current.category || 'alphonso') : '',
+      unit: productType === 'mango_pickle'
+        ? (['jar', 'pack'].includes(current.unit) ? current.unit : 'jar')
+        : (['kg', 'box', 'dozen', 'piece'].includes(current.unit) ? current.unit : 'kg'),
+      harvest_date: productType === 'mango_pickle' ? '' : current.harvest_date,
+    }));
+  };
 
   const selectImage = (e) => {
     const file = e.target.files?.[0];
@@ -90,7 +113,7 @@ export default function AddProduct() {
         toast.success('Product updated!');
       } else {
         await productsAPI.create(data);
-        toast.success('Product listed! 🥭');
+        toast.success('Product listed!');
       }
       navigate('/farmer/dashboard');
     } catch (err) {
@@ -101,29 +124,38 @@ export default function AddProduct() {
   return (
     <div className="container section" style={{ maxWidth: '640px' }}>
       <h1 className="page-title">{isEdit ? 'Edit Product' : 'List New Product'}</h1>
-      <p className="page-subtitle">{isEdit ? 'Update your product details' : 'Add a new mango variety to your store'}</p>
+      <p className="page-subtitle">{isEdit ? 'Update your product details' : 'Add fresh mangoes or mango pickles to your store'}</p>
 
       <div className="card">
         <div className="card-body">
           <form onSubmit={handle}>
             <div className="form-group">
-              <label className="form-label">Product Name *</label>
-              <input className="form-control" value={form.name} onChange={set('name')} placeholder="e.g. Alphonso Mangoes Premium" required />
+              <label className="form-label">Product type *</label>
+              <select className="form-select" value={form.product_type} onChange={changeProductType}>
+                <option value="fresh_mango">Fresh mangoes</option>
+                <option value="mango_pickle">Mango pickles</option>
+              </select>
             </div>
             <div className="form-grid-2">
               <div className="form-group">
-                <label className="form-label">Category *</label>
-                <select className="form-select" value={form.category} onChange={set('category')}>
-                  {[['alphonso','Alphonso'],['kesar','Kesar'],['dasheri','Dasheri'],['langra','Langra'],['totapuri','Totapuri'],['other','Other']].map(([v,l]) => <option key={v} value={v}>{l}</option>)}
-                </select>
+                <label className="form-label">Product Name *</label>
+                <input className="form-control" value={form.name} onChange={set('name')} placeholder={form.product_type === 'mango_pickle' ? 'e.g. Homemade spicy mango pickle' : 'e.g. Alphonso Mangoes Premium'} required />
               </div>
               <div className="form-group">
                 <label className="form-label">Unit *</label>
                 <select className="form-select" value={form.unit} onChange={set('unit')}>
-                  {[['kg','Kilogram (kg)'],['box','Box'],['dozen','Dozen'],['piece','Piece']].map(([v,l]) => <option key={v} value={v}>{l}</option>)}
+                  {(form.product_type === 'mango_pickle' ? PICKLE_UNITS : FRESH_MANGO_UNITS).map(([v,l]) => <option key={v} value={v}>{l}</option>)}
                 </select>
               </div>
             </div>
+            {form.product_type === 'fresh_mango' && (
+              <div className="form-group">
+                <label className="form-label">Mango variety *</label>
+                <select className="form-select" value={form.category} onChange={set('category')} required>
+                  {[['alphonso','Alphonso'],['kesar','Kesar'],['dasheri','Dasheri'],['langra','Langra'],['totapuri','Totapuri'],['other','Other']].map(([value,label]) => <option key={value} value={value}>{label}</option>)}
+                </select>
+              </div>
+            )}
             <div className="form-grid-3">
               <div className="form-group">
                 <label className="form-label">Price (₹) *</label>
@@ -139,8 +171,8 @@ export default function AddProduct() {
               </div>
             </div>
             <div className="form-group">
-              <label className="form-label">Description *</label>
-              <textarea className="form-control" rows={4} value={form.description} onChange={set('description')} placeholder="Describe your mangoes — origin, taste, quality..." required />
+              <label className="form-label">{form.product_type === 'mango_pickle' ? 'Description and ingredients *' : 'Description *'}</label>
+              <textarea className="form-control" rows={4} value={form.description} onChange={set('description')} placeholder={form.product_type === 'mango_pickle' ? 'Describe the pickle; include ingredients, net quantity, storage, and best-before information where applicable.' : 'Describe your mangoes — origin, taste, quality...'} required />
             </div>
             <div className="form-group">
               <label className="form-label" htmlFor="product-image">Product Image</label>
@@ -192,14 +224,16 @@ export default function AddProduct() {
                 </div>
               )}
             </div>
-            <div className="form-group">
-              <label className="form-label">Harvest Date</label>
-              <input className="form-control" type="date" value={form.harvest_date} onChange={set('harvest_date')} />
-            </div>
+            {form.product_type === 'fresh_mango' && (
+              <div className="form-group">
+                <label className="form-label">Harvest Date</label>
+                <input className="form-control" type="date" value={form.harvest_date} onChange={set('harvest_date')} />
+              </div>
+            )}
             <div className="button-group" style={{ marginBottom: '1.5rem' }}>
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontWeight: 600 }}>
                 <input type="checkbox" checked={form.is_organic} onChange={set('is_organic')} />
-                🌱 Organic
+                {form.product_type === 'mango_pickle' ? '🌱 Organic ingredients (farmer-listed)' : '🌱 Organic'}
               </label>
               <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontWeight: 600 }}>
                 <input type="checkbox" checked={form.is_available} onChange={set('is_available')} />

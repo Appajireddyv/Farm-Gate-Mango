@@ -31,7 +31,7 @@ function OrderCard({ order }) {
             {order.items.length > 2 && <div style={{ color: '#6b7280' }}>+{order.items.length - 2} more items</div>}
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1rem', alignItems: 'center' }}>
-            <div style={{ fontWeight: 700, color: '#2d6a4f', fontSize: '1.1rem' }}>₹{parseFloat(order.total_amount).toFixed(0)}</div>
+            <div style={{ fontWeight: 700, color: '#2d6a4f', fontSize: '1.1rem' }}>₹{parseFloat(order.total_amount).toFixed(2)}</div>
             <div style={{ fontSize: '0.85rem', color: '#6b7280' }}>via {order.payment_method?.toUpperCase()}</div>
           </div>
         </div>
@@ -77,6 +77,7 @@ export function OrderDetail() {
   if (!order) return <div className="container section">Order not found</div>;
 
   const stepIdx = STATUS_STEPS.indexOf(order.status);
+  const productsTotal = order.items.reduce((sum, item) => sum + parseFloat(item.subtotal), 0);
 
   const cancelOrder = async () => {
     if (!window.confirm('Cancel this order? Your stock items will be returned.')) return;
@@ -130,11 +131,17 @@ export function OrderDetail() {
                     <div style={{ fontWeight: 600 }}>{item.product_name}</div>
                     <div style={{ fontSize: '0.85rem', color: '#6b7280' }}>{item.quantity} {item.unit} × ₹{item.price_per_unit}</div>
                   </div>
-                  <div style={{ fontWeight: 700, color: '#2d6a4f' }}>₹{parseFloat(item.subtotal).toFixed(0)}</div>
+                  <div style={{ fontWeight: 700, color: '#2d6a4f' }}>₹{parseFloat(item.subtotal).toFixed(2)}</div>
                 </div>
               ))}
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.8rem', color: '#6b7280' }}>
+                <span>Products</span><span>₹{productsTotal.toFixed(2)}</span>
+              </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.35rem', color: '#6b7280' }}>
+                <span>Delivery</span><span>{Number(order.delivery_fee) > 0 ? `₹${Number(order.delivery_fee).toFixed(2)}` : 'Free'}</span>
+              </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '1rem', fontWeight: 800, fontSize: '1.1rem' }}>
-                <span>Total</span><span style={{ color: '#2d6a4f' }}>₹{parseFloat(order.total_amount).toFixed(0)}</span>
+                <span>Total</span><span style={{ color: '#2d6a4f' }}>₹{parseFloat(order.total_amount).toFixed(2)}</span>
               </div>
             </div>
           </div>
@@ -150,6 +157,7 @@ export function OrderDetail() {
                 <div><span style={{ color: '#6b7280' }}>Status</span> <StatusBadge status={order.status} /></div>
                 <div><span style={{ color: '#6b7280' }}>Payment</span> <span className={`badge ${order.payment_status === 'paid' ? 'badge-green' : 'badge-amber'}`}>{order.payment_status}</span></div>
                 <div><span style={{ color: '#6b7280' }}>Method</span> {order.payment_method?.toUpperCase()}</div>
+                <div><span style={{ color: '#6b7280' }}>Delivery estimate</span> Within {order.estimated_delivery_days} day(s)</div>
                 <div><span style={{ color: '#6b7280' }}>Farmer</span> {order.farmer_name}</div>
                 <div><span style={{ color: '#6b7280' }}>Date</span> {new Date(order.created_at).toLocaleDateString('en-IN')}</div>
               </div>

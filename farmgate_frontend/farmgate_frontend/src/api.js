@@ -94,6 +94,7 @@ export const authAPI = {
   updateProfile: (data) => API.patch('/auth/profile/', data),
   getFarmers: () => API.get('/auth/farmers/'),
   getFarmer: (id) => API.get(`/auth/farmers/${id}/`),
+  checkFarmerDelivery: (id, pincode) => API.get(`/auth/farmers/${id}/delivery/`, { params: { pincode } }),
 };
 
 export const productsAPI = {

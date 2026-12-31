@@ -32,6 +32,9 @@ export default function Profile() {
     district: user?.district || '',
     state: user?.state || '',
     bio: user?.bio || '',
+    delivery_pincodes: user?.delivery_pincodes?.join(', ') || '',
+    delivery_fee: user?.delivery_fee ?? '0.00',
+    estimated_delivery_days: user?.estimated_delivery_days || '',
   }));
 
   useEffect(() => {
@@ -79,6 +82,9 @@ export default function Profile() {
       district: user.district || '',
       state: user.state || '',
       bio: user.bio || '',
+      delivery_pincodes: user.delivery_pincodes?.join(', ') || '',
+      delivery_fee: user.delivery_fee ?? '0.00',
+      estimated_delivery_days: user.estimated_delivery_days || '',
     });
     setProfileImage(null);
     setProfileImagePreview('');
@@ -114,7 +120,14 @@ export default function Profile() {
     setSaving(true);
     try {
       const payload = new FormData();
-      Object.entries(form).forEach(([key, value]) => payload.append(key, value));
+    Object.entries(form).forEach(([key, value]) => {
+      if (user.role !== 'farmer' && [
+        'delivery_pincodes',
+        'delivery_fee',
+        'estimated_delivery_days',
+      ].includes(key)) return;
+      payload.append(key, value);
+    });
       if (profileImage) payload.append('profile_pic', profileImage);
       const res = await authAPI.updateProfile(payload);
       updateUser(res.data);
@@ -241,6 +254,59 @@ export default function Profile() {
                 <textarea className="form-control" name="bio" value={form.bio} onChange={updateField} rows={4} maxLength={1000} placeholder="Tell others about yourself or your farm..." />
               </div>
             </div>
+            {user.role === 'farmer' && (
+              <section className="profile-content-card" style={{ marginTop: '1.5rem' }}>
+                <div className="profile-section-heading">
+                  <div>
+                    <h2>Delivery settings</h2>
+                    <p>Customers can order only to PIN codes you support.</p>
+                  </div>
+                  <MapPin size={22} />
+                </div>
+                <div className="profile-form-grid">
+                  <div className="form-group profile-bio-field">
+                    <label className="form-label" htmlFor="delivery-pincodes">Serviceable PIN codes</label>
+                    <textarea
+                      id="delivery-pincodes"
+                      className="form-control"
+                      name="delivery_pincodes"
+                      value={form.delivery_pincodes}
+                      onChange={updateField}
+                      rows={3}
+                      placeholder="563135, 560001"
+                    />
+                    <small className="checkout-note">Separate valid six-digit Indian PIN codes with commas. Leave blank to disable delivery checkout.</small>
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="delivery-fee">Delivery fee per order (₹)</label>
+                    <input
+                      id="delivery-fee"
+                      className="form-control"
+                      type="number"
+                      name="delivery_fee"
+                      min="0"
+                      step="0.01"
+                      value={form.delivery_fee}
+                      onChange={updateField}
+                      required
+                    />
+                  </div>
+                  <div className="form-group">
+                    <label className="form-label" htmlFor="delivery-days">Estimated delivery time (days)</label>
+                    <input
+                      id="delivery-days"
+                      className="form-control"
+                      type="number"
+                      name="estimated_delivery_days"
+                      min="1"
+                      step="1"
+                      value={form.estimated_delivery_days}
+                      onChange={updateField}
+                    />
+                  </div>
+                </div>
+              </section>
+            )}
             <div className="profile-form-actions">
               <button type="button" className="btn btn-secondary" onClick={cancelEditing}>Cancel</button>
               <button type="submit" className="btn btn-primary" disabled={saving}>
@@ -278,6 +344,18 @@ export default function Profile() {
                 <span>About</span>
                 <p>{user.bio || (user.role === 'farmer' ? 'Add a short introduction about your farm.' : 'Add a short introduction about yourself.')}</p>
               </div>
+              {user.role === 'farmer' && (
+                <div className="profile-about">
+                  <span>Delivery settings</span>
+                  <p>{user.delivery_pincodes?.length
+                    ? `Available PIN codes: ${user.delivery_pincodes.join(', ')}`
+                    : 'Delivery coverage is not configured.'}</p>
+                  <p>Delivery fee: ₹{Number(user.delivery_fee || 0).toFixed(2)} per order</p>
+                  <p>{user.estimated_delivery_days
+                    ? `Estimated delivery: ${user.estimated_delivery_days} day(s)`
+                    : 'Estimated delivery time not set'}</p>
+                </div>
+              )}
             </section>
           </div>
         )}

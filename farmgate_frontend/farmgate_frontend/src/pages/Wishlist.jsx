@@ -13,17 +13,17 @@ export default function Wishlist() {
 
   useEffect(() => {
     let active = true;
-    Promise.all(ids.map(id => productsAPI.detail(id).then(response => response.data).catch(() => null)))
+    Promise.all(ids.map(id => productsAPI.detail(id).then(response => response.data)))
       .then(items => {
         if (active) {
-          setProducts(items.filter(Boolean));
+          setProducts(items);
           setError('');
           setLoadedIds(ids.join(','));
         }
       })
       .catch(() => {
         if (active) {
-          setError('Could not load your saved mangoes. Please try again.');
+          setError('Could not load your saved products. Please try again.');
           setLoadedIds(ids.join(','));
         }
       });
@@ -33,7 +33,7 @@ export default function Wishlist() {
 
   return (
     <div className="container section">
-      <h1 className="page-title">Your saved mangoes</h1>
+      <h1 className="page-title">Your saved products</h1>
       <p className="page-subtitle">A personal list saved in this browser.</p>
       {loading ? <div className="spinner" /> : error ? (
         <div className="empty-state"><p>{error}</p></div>
@@ -44,9 +44,9 @@ export default function Wishlist() {
       ) : (
         <div className="empty-state">
           <div className="empty-state-icon">♡</div>
-          <h3>No saved mangoes yet</h3>
-          <p style={{ marginBottom: '1.5rem' }}>Tap the heart on a mango to keep it here.</p>
-          <Link to="/products" className="btn btn-primary">Explore mangoes</Link>
+          <h3>No saved products yet</h3>
+          <p style={{ marginBottom: '1.5rem' }}>Tap the heart on a product to keep it here.</p>
+          <Link to="/products" className="btn btn-primary">Explore products</Link>
         </div>
       )}
     </div>

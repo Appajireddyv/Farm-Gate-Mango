@@ -6,6 +6,8 @@ import useWishlist from '../context/useWishlist';
 export default function ProductCard({ product }) {
   const { toggle, isSaved } = useWishlist();
   const emoji = { alphonso: '🥭', kesar: '🍊', dasheri: '🥭', langra: '🥭', totapuri: '🍋', other: '🥭' };
+  const varietyName = { alphonso: 'Alphonso', kesar: 'Kesar', dasheri: 'Dasheri', langra: 'Langra', totapuri: 'Totapuri', other: 'Other' };
+  const isPickle = product.product_type === 'mango_pickle';
   const imageUrl = resolveMediaUrl(product.image);
   return (
     <article className="product-card">
@@ -14,7 +16,7 @@ export default function ProductCard({ product }) {
         <div className="product-card-img">
           {imageUrl
             ? <img src={imageUrl} alt={product.name} loading="lazy" />
-            : <span>{emoji[product.category] || '🥭'}</span>
+            : <span>{isPickle ? '🫙' : emoji[product.category] || '🥭'}</span>
           }
         </div>
         </Link>
@@ -22,7 +24,7 @@ export default function ProductCard({ product }) {
         type="button"
         className={`wishlist-toggle${isSaved(product.id) ? ' saved' : ''}`}
         onClick={() => toggle(product.id)}
-        aria-label={isSaved(product.id) ? `Remove ${product.name} from saved mangoes` : `Save ${product.name}`}
+        aria-label={isSaved(product.id) ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
         aria-pressed={isSaved(product.id)}
         >
         <Heart size={18} fill={isSaved(product.id) ? 'currentColor' : 'none'} />
@@ -31,7 +33,8 @@ export default function ProductCard({ product }) {
       <div className="product-card-body">
         <div style={{ display: 'flex', gap: '0.4rem', marginBottom: '0.5rem', flexWrap: 'wrap' }}>
         {product.is_organic && <span className="badge badge-green" title="Organic status is provided by the farmer"><Leaf size={10} /> Farmer-listed organic</span>}
-        <span className="badge badge-amber">{product.category}</span>
+        <span className="badge badge-amber">{isPickle ? 'Mango pickle' : 'Fresh mango'}</span>
+        {!isPickle && <span className="badge badge-amber">{varietyName[product.category] || 'Other'}</span>}
         </div>
         <Link to={`/products/${product.id}`} className="product-card-title">{product.name}</Link>
         <Link to={`/farmers/${product.farmer}`} className="product-card-farmer">

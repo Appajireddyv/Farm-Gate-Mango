@@ -105,6 +105,80 @@ class ProductExperienceTests(APITestCase):
 			stock=0,
 		)
 
+	def test_existing_products_default_to_fresh_mango_type(self):
+		response = self.client.get(f'/api/products/{self.product.id}/')
+
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(response.data['product_type'], 'fresh_mango')
+
+	def test_farmer_can_create_mango_pickle_by_jar(self):
+		self.client.force_authenticate(user=self.farmer)
+
+		response = self.client.post('/api/products/', {
+			'name': 'Homemade Mango Pickle',
+			'product_type': 'mango_pickle',
+			'description': 'Mango, spices, oil. Store in a cool dry place.',
+			'price_per_unit': '250.00',
+			'unit': 'jar',
+			'stock': 10,
+			'min_order_qty': 1,
+		}, format='json')
+
+		self.assertEqual(response.status_code, 201, response.data)
+		self.assertEqual(response.data['product_type'], 'mango_pickle')
+		self.assertEqual(response.data['category'], '')
+		self.assertEqual(response.data['unit'], 'jar')
+
+	def test_fresh_mango_listing_requires_a_variety(self):
+		self.client.force_authenticate(user=self.farmer)
+
+		response = self.client.post('/api/products/', {
+			'name': 'Uncategorized Fresh Mangoes',
+			'product_type': 'fresh_mango',
+			'category': '',
+			'description': 'Fresh mangoes',
+			'price_per_unit': '50.00',
+			'unit': 'kg',
+			'stock': 10,
+			'min_order_qty': 1,
+		}, format='json')
+
+		self.assertEqual(response.status_code, 400)
+		self.assertIn('category', response.data)
+
+	def test_mango_pickle_requires_jar_or_pack_unit(self):
+		self.client.force_authenticate(user=self.farmer)
+
+		response = self.client.post('/api/products/', {
+			'name': 'Mango Pickle',
+			'product_type': 'mango_pickle',
+			'description': 'Spicy mango pickle',
+			'price_per_unit': '250.00',
+			'unit': 'kg',
+			'stock': 10,
+			'min_order_qty': 1,
+		}, format='json')
+
+		self.assertEqual(response.status_code, 400)
+		self.assertIn('unit', response.data)
+
+	def test_catalog_can_filter_mango_pickles_by_product_type(self):
+		pickle = Product.objects.create(
+			farmer=self.farmer,
+			name='Mango Pickle',
+			product_type='mango_pickle',
+			category='',
+			description='Spicy pickle',
+			price_per_unit='250.00',
+			unit='jar',
+		)
+
+		response = self.client.get('/api/products/?product_type=mango_pickle')
+
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(response.data['count'], 1)
+		self.assertEqual(response.data['results'][0]['id'], pickle.id)
+
 	def test_detail_exposes_product_gallery(self):
 		ProductImage.objects.create(
 			product=self.product,

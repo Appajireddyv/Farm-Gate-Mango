@@ -151,3 +151,58 @@ class OrderStatusTests(APITestCase):
 
 		self.assertFalse(serializer.is_valid())
 		self.assertIn('payment_method', serializer.errors)
+
+
+class DeliveryOrderTests(APITestCase):
+    def setUp(self):
+        self.customer = User.objects.create_user(username='delivery-customer', role='customer')
+        self.farmer = User.objects.create_user(
+            username='delivery-farmer',
+            role='farmer',
+            delivery_pincodes=['123456'],
+            delivery_fee='12.50',
+            estimated_delivery_days=2,
+        )
+        self.product = Product.objects.create(
+            farmer=self.farmer,
+            name='Mango',
+            description='Fresh mangoes',
+            price_per_unit='50.00',
+            stock=10,
+        )
+        self.client.force_authenticate(user=self.customer)
+
+    def place_order(self, pincode='123456'):
+        return self.client.post('/api/orders/place/', {
+            'items': [{'product_id': self.product.id, 'quantity': 2}],
+            'delivery_address': 'Test delivery address',
+            'delivery_pincode': pincode,
+            'payment_method': 'cod',
+        }, format='json')
+
+    def test_order_applies_farmer_delivery_fee_and_saves_estimate(self):
+        response = self.place_order()
+
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(response.data['delivery_fee'], '12.50')
+        self.assertEqual(response.data['estimated_delivery_days'], 2)
+        self.assertEqual(response.data['total_amount'], '112.50')
+
+    def test_order_rejects_pin_outside_farmer_coverage_without_reserving_stock(self):
+        response = self.place_order('654321')
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('delivery_pincode', response.data)
+        self.product.refresh_from_db()
+        self.assertEqual(self.product.stock, 10)
+        self.assertFalse(Order.objects.exists())
+
+    def test_order_rejects_farmer_without_delivery_configuration(self):
+        self.farmer.delivery_pincodes = []
+        self.farmer.save(update_fields=['delivery_pincodes'])
+
+        response = self.place_order()
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('delivery_pincode', response.data)
+        self.assertFalse(Order.objects.exists())

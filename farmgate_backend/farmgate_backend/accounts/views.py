@@ -1,3 +1,5 @@
+import re
+
 from rest_framework import generics, permissions, status
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
@@ -9,6 +11,7 @@ from django.conf import settings
 from django.contrib.auth import authenticate
 from django.contrib.auth.hashers import check_password, make_password
 from django.db import transaction
+from django.shortcuts import get_object_or_404
 from django.middleware.csrf import get_token
 from django.utils.decorators import method_decorator
 from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
@@ -328,3 +331,17 @@ class FarmerDetailView(generics.RetrieveAPIView):
     serializer_class = PublicFarmerSerializer
     permission_classes = [permissions.AllowAny]
     queryset = User.objects.filter(role='farmer')
+
+
+class FarmerDeliveryOptionsView(APIView):
+    permission_classes = [permissions.AllowAny]
+
+    def get(self, request, pk):
+        pincode = request.query_params.get('pincode', '')
+        if not re.fullmatch(r'[1-9]\d{5}', pincode):
+            return Response(
+                {'pincode': ['Enter a valid six-digit Indian PIN.']},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        farmer = get_object_or_404(User, pk=pk, role='farmer')
+        return Response(farmer.delivery_quote_for(pincode))

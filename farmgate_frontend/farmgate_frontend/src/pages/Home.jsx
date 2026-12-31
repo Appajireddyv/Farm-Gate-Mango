@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import FarmerHome from './FarmerHome';
 import { authAPI, productsAPI, resolveMediaUrl } from '../api';
 import ProductCard from '../components/ProductCard';
-import { Truck, ShieldCheck, Leaf, IndianRupee, Search, MapPin, ChevronLeft, ChevronRight, Pause, Play, BadgeCheck } from 'lucide-react';
+import { Truck, ShieldCheck, Leaf, IndianRupee, Search, MapPin, ChevronLeft, ChevronRight, BadgeCheck } from 'lucide-react';
 import { carouselImages } from '../assets/carouselImages';
 
 const HERO_CAROUSEL_IMAGES = carouselImages;
@@ -23,9 +23,8 @@ export default function Home() {
   const [searchText, setSearchText] = useState('');
   const [recentlyViewed, setRecentlyViewed] = useState([]);
   const [pincode, setPincode] = useState('');
-  const [pincodeMessage, setPincodeMessage] = useState('Delivery coverage is not configured yet. Please confirm availability with the farmer before ordering.');
+  const [pincodeMessage, setPincodeMessage] = useState('Delivery coverage and fees vary by farmer. Check availability after choosing a product.');
   const [carouselIndex, setCarouselIndex] = useState(0);
-  const [carouselPaused, setCarouselPaused] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [farmerSpotlights, setFarmerSpotlights] = useState([]);
   const navigate = useNavigate();
@@ -67,13 +66,13 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
-    if (carouselPaused || reducedMotion) return undefined;
+    if (reducedMotion) return undefined;
     const interval = window.setInterval(() => {
       setCarouselIndex(prevIndex => (prevIndex + 1) % HERO_CAROUSEL_IMAGES.length);
     }, 5000);
 
     return () => window.clearInterval(interval);
-  }, [carouselPaused, reducedMotion]);
+  }, [reducedMotion]);
 
   const handleSearchSubmit = (event) => {
     event.preventDefault();
@@ -84,7 +83,7 @@ export default function Home() {
   const handlePincodeSubmit = (event) => {
     event.preventDefault();
     if (/^[1-9][0-9]{5}$/.test(pincode)) {
-      setPincodeMessage(`PIN ${pincode} is valid, but delivery coverage is not configured yet. Please confirm availability with the farmer before ordering.`);
+      setPincodeMessage(`PIN ${pincode} looks valid. Choose a farmer's product to check delivery coverage and fees at checkout.`);
     } else {
       setPincodeMessage('Enter a valid 6-digit pincode to check delivery.');
     }
@@ -100,7 +99,7 @@ export default function Home() {
         className="hero"
         aria-label="Farm 2 Door seasonal mango highlights"
         style={{
-          backgroundImage: `linear-gradient(90deg, rgba(20, 42, 30, 0.83), rgba(20, 42, 30, 0.38)), url(${HERO_CAROUSEL_IMAGES[carouselIndex]})`,
+          backgroundImage: `linear-gradient(90deg, rgba(20, 42, 30, 0.62), rgba(20, 42, 30, 0.12)), url(${HERO_CAROUSEL_IMAGES[carouselIndex]})`,
           backgroundSize: 'cover',
           backgroundPosition: 'center',
           backgroundRepeat: 'no-repeat',
@@ -116,10 +115,10 @@ export default function Home() {
 
         <div className="hero-actions">
           <Link to="/products" className="btn btn-amber" style={{ fontSize: '1rem', padding: '0.8rem 2rem' }}>
-            Shop Fresh Mangoes 🥭
+            Shop Mango Products
           </Link>
           <Link to="/register?role=farmer" className="btn btn-secondary" style={{ fontSize: '1rem', padding: '0.8rem 2rem', borderColor: 'rgba(255,255,255,0.5)', color: 'white' }}>
-            Sell Your Mangoes
+            Sell Your Mango Products
           </Link>
         </div>
 
@@ -131,7 +130,7 @@ export default function Home() {
               type="search"
               value={searchText}
               onChange={e => setSearchText(e.target.value)}
-              placeholder="Search mango varieties or farmers..."
+              placeholder="Search mangoes, pickles, or farmers..."
               style={{ paddingLeft: '3rem', minHeight: '54px' }}
             />
           </div>
@@ -159,16 +158,6 @@ export default function Home() {
             <button type="button" className="hero-carousel-arrow" onClick={() => setCarouselIndex(index => (index + 1) % HERO_CAROUSEL_IMAGES.length)} aria-label="Next hero image">
               <ChevronRight size={18} />
             </button>
-            <button
-              type="button"
-              className="hero-carousel-pause"
-              onClick={() => setCarouselPaused(paused => !paused)}
-              disabled={reducedMotion}
-              aria-label={reducedMotion ? 'Slideshow paused for reduced motion' : carouselPaused ? 'Resume hero slideshow' : 'Pause hero slideshow'}
-            >
-              {carouselPaused || reducedMotion ? <Play size={16} /> : <Pause size={16} />}
-              <span>{reducedMotion ? 'Paused' : carouselPaused ? 'Play' : 'Pause'}</span>
-            </button>
           </div>
         )}
       </section>
@@ -181,7 +170,10 @@ export default function Home() {
               <h2 className="page-title">Explore mango varieties</h2>
               <p className="page-subtitle" style={{ marginBottom: 0 }}>Choose a variety to see what farmers have in season.</p>
             </div>
-            <Link to="/products" className="btn btn-secondary btn-sm">All mangoes →</Link>
+            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <Link to="/products" className="btn btn-secondary btn-sm">All products →</Link>
+              <Link to="/products?type=mango_pickle" className="btn btn-secondary btn-sm">Mango pickles →</Link>
+            </div>
           </div>
           <div className="variety-grid">
             {MANGO_VARIETIES.map(variety => (
@@ -208,8 +200,8 @@ export default function Home() {
           <div className="grid grid-3" style={{ gap: '1.5rem' }}>
             {[
               {
-                title: 'Browse the best mangoes',
-                desc: 'Explore premium varieties from local growers and choose the freshest harvest.',
+                title: 'Browse mango products',
+                desc: 'Explore fresh mangoes and farmer-made mango pickles from local growers.',
                 icon: <Truck size={28} color="#2d6a4f" />,
               },
               {
@@ -293,7 +285,7 @@ export default function Home() {
         <div className="container">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.5rem' }}>
             <div>
-              <h2 className="page-title">Top-rated Mangoes</h2>
+              <h2 className="page-title">Top-rated mango products</h2>
               <p className="page-subtitle" style={{ marginBottom: 0 }}>Customer favorites from current farmer listings</p>
             </div>
             <Link to="/products" className="btn btn-secondary btn-sm">View All</Link>
@@ -310,7 +302,7 @@ export default function Home() {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.5rem' }}>
               <div>
                 <h2 className="page-title">Recently Viewed</h2>
-                <p className="page-subtitle" style={{ marginBottom: 0 }}>Keep exploring the mangoes you checked out last.</p>
+                <p className="page-subtitle" style={{ marginBottom: 0 }}>Keep exploring the products you checked out last.</p>
               </div>
               <Link to="/products" className="btn btn-secondary btn-sm">Browse more</Link>
             </div>
@@ -328,8 +320,8 @@ export default function Home() {
               <div style={{ display: 'flex', gap: '0.75rem', alignItems: 'center', marginBottom: '0.75rem' }}>
                 <Leaf size={24} />
                 <div>
-                  <strong>Choose your mango</strong>
-                  <div>Explore varieties by taste, texture, and origin.</div>
+                  <strong>Choose your product</strong>
+                  <div>Explore fresh varieties and farmer-made mango pickles.</div>
                 </div>
               </div>
               <p style={{ margin: 0, color: '#334155' }}>
@@ -343,7 +335,7 @@ export default function Home() {
                 <MapPin size={24} />
                 <div>
                   <strong>Delivery coverage</strong>
-                  <div>Coverage has not been configured yet. Please confirm delivery with the farmer.</div>
+                  <div>Coverage and delivery fees depend on the farmer.</div>
                 </div>
               </div>
               <form onSubmit={handlePincodeSubmit} className="promo-form">
@@ -353,7 +345,7 @@ export default function Home() {
                   maxLength={6}
                   value={pincode}
                   onChange={e => setPincode(e.target.value.replace(/[^0-9]/g, ''))}
-                  placeholder="Enter 6-digit pincode"
+                  placeholder="Enter 6-digit PIN"
                   style={{ minHeight: '48px' }}
                 />
                 <button type="submit" className="btn btn-secondary promo-form-button">
@@ -371,7 +363,7 @@ export default function Home() {
         <div className="container">
           <h2 className="display-font" style={{ fontSize: '2.2rem', marginBottom: '1rem' }}>Are you a Mango Farmer?</h2>
           <p style={{ opacity: 0.85, maxWidth: 500, margin: '0 auto 2rem', fontSize: '1.05rem' }}>
-            List your mangoes on Farm 2 Door and sell directly to customers at a price you choose.
+            List fresh mangoes or mango pickles on Farm 2 Door and sell directly to customers at a price you choose.
           </p>
           <Link to="/register?role=farmer" className="btn btn-amber" style={{ padding: '0.9rem 2.5rem', fontSize: '1rem' }}>
             Start Selling Free →

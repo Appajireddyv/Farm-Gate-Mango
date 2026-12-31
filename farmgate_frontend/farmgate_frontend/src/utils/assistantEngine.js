@@ -39,7 +39,7 @@ const FARMING_KB = [
 const FAQ_KB = [
   {
     keys: ['deliver', 'shipping', 'ship', 'courier', 'how long', 'when will'],
-    answer: 'Delivery coverage is not configured yet. Please contact the farmer from their store page to confirm whether they can deliver to your PIN code and ask about timing and any delivery charge.',
+    answer: 'Delivery coverage, fees, and estimated timing vary by farmer. Add a product to your cart, enter your PIN at checkout, and check availability before placing the order.',
   },
   {
     keys: ['payment', 'pay', 'cod', 'cash', 'upi', 'card'],
@@ -63,7 +63,7 @@ const FAQ_KB = [
   },
   {
     keys: ['farmer', 'sell', 'list', 'register farmer'],
-    answer: 'Farmers can register with phone OTP verification and list mangoes from the Farmer Dashboard. Set price, stock, harvest date, and upload photos to reach customers directly.',
+    answer: 'Farmers can register with phone OTP verification and list fresh mangoes or mango pickles from the Farmer Dashboard. Set price, stock, and upload photos to reach customers directly.',
   },
 ];
 
@@ -87,13 +87,17 @@ function extractCategory(text) {
   if (/sweet|premium|king|hafus|hapus/.test(t)) return 'alphonso';
   if (/saffron|aroma/.test(t)) return 'kesar';
   if (/juice|tangy/.test(t)) return 'langra';
-  if (/pickle|firm/.test(t)) return 'totapuri';
+  if (/firm/.test(t)) return 'totapuri';
   if (/bulk|family/.test(t)) return 'dasheri';
   return null;
 }
 
+function extractProductType(text) {
+  return /\bpickles?\b/.test(normalize(text)) ? 'mango_pickle' : null;
+}
+
 function extractQuantity(text) {
-  const match = normalize(text).match(/(\d+)\s*(kg|kilo|box|dozen|piece|pieces|pcs)/);
+  const match = normalize(text).match(/(\d+)\s*(kg|kilo|box|dozen|piece|pieces|pcs|jar|jars|pack|packs)/);
   return match ? { qty: parseInt(match[1], 10), unit: match[2] } : null;
 }
 
@@ -107,9 +111,10 @@ function matchKB(text, kb) {
 
 function formatProductLine(p) {
   const cat = CATEGORIES[p.category] || CATEGORIES.other;
+  const isPickle = p.product_type === 'mango_pickle';
   const rating = p.avg_rating ? ` · ★${p.avg_rating}` : '';
   const organic = p.is_organic ? ' · 🌿 Organic' : '';
-  return `${cat.emoji} **${p.name}** — ₹${p.price_per_unit}/${p.unit} (${p.farmer_name})${rating}${organic}`;
+  return `${isPickle ? '🫙' : cat.emoji} **${p.name}** — ₹${p.price_per_unit}/${p.unit} (${p.farmer_name})${rating}${organic}`;
 }
 
 function productActions(products) {
@@ -129,11 +134,13 @@ function searchProducts(products, text) {
   const t = normalize(text);
   const maxPrice = extractPrice(text);
   const category = extractCategory(text);
+  const productType = extractProductType(text);
   const organic = /organic/.test(t);
 
   let results = [...products];
 
-  if (category) results = results.filter(p => p.category === category);
+  if (productType) results = results.filter(p => p.product_type === productType);
+  else if (category) results = results.filter(p => p.category === category);
   if (maxPrice) results = results.filter(p => parseFloat(p.price_per_unit) <= maxPrice);
   if (organic) results = results.filter(p => p.is_organic);
   if (/cheap|affordable|budget|low price|economical/.test(t)) {
@@ -162,10 +169,13 @@ function recommendProducts(products, text) {
   const t = normalize(text);
   const maxPrice = extractPrice(text) || (/\b(\d{3,4})\b/.test(t) ? parseInt(t.match(/\b(\d{3,4})\b/)[1], 10) : null);
   const category = extractCategory(text);
+  const productType = extractProductType(text);
 
   let pool = [...products];
 
-  if (/gift|present|premium|special|luxury/.test(t)) {
+  if (productType) {
+    pool = pool.filter(p => p.product_type === productType);
+  } else if (/gift|present|premium|special|luxury/.test(t)) {
     pool = pool.filter(p => p.category === 'alphonso' || (p.avg_rating && p.avg_rating >= 4));
     pool.sort((a, b) => (parseFloat(b.avg_rating) || 0) - (parseFloat(a.avg_rating) || 0));
   } else if (/family|party|bulk|quantity|many/.test(t)) {
@@ -179,7 +189,7 @@ function recommendProducts(products, text) {
     pool = pool.filter(p => p.is_organic);
   }
 
-  if (category) pool = pool.filter(p => p.category === category);
+  if (category && !productType) pool = pool.filter(p => p.category === category);
 
   if (maxPrice) {
     const affordable = pool.filter(p => parseFloat(p.price_per_unit) <= maxPrice);
@@ -199,12 +209,16 @@ function buildRecommendationText(products, text) {
   if (!products.length) return 'I couldn\'t find a perfect match right now. Try browsing all products or adjusting your budget.';
 
   const top = products[0];
+  const isPickle = top.product_type === 'mango_pickle';
   const cat = CATEGORIES[top.category] || CATEGORIES.other;
-  const purpose = /gift|present/.test(normalize(text)) ? 'gifting' :
+  const purpose = isPickle ? 'enjoying mango pickles' :
+    /gift|present/.test(normalize(text)) ? 'gifting' :
     /juice/.test(normalize(text)) ? 'making juice' :
     /bulk|family|party/.test(normalize(text)) ? 'feeding a group' : 'enjoying fresh mangoes';
 
-  let intro = `For ${purpose}, I'd recommend **${top.name}** (${cat.label}) — ${cat.taste}, great for ${cat.bestFor}. `;
+  let intro = isPickle
+    ? `For ${purpose}, I'd recommend **${top.name}**. `
+    : `For ${purpose}, I'd recommend **${top.name}** (${cat.label}) — ${cat.taste}, great for ${cat.bestFor}. `;
   intro += `It's ₹${top.price_per_unit}/${top.unit} from ${top.farmer_name}`;
   if (top.avg_rating) intro += ` with a ★${top.avg_rating} rating`;
   intro += '.';
@@ -224,11 +238,11 @@ function buildSearchText(products, text) {
     const category = extractCategory(text);
     if (maxPrice) hints.push(`try a higher budget than ₹${maxPrice}`);
     if (category) hints.push(`check other varieties besides ${CATEGORIES[category]?.label}`);
-    return `No mangoes matched that search${hints.length ? ` — ${hints.join(' or ')}` : ''}. Want me to show all available products?`;
+    return `No mango products matched that search${hints.length ? ` — ${hints.join(' or ')}` : ''}. Want me to show all available products?`;
   }
 
   const maxShow = Math.min(products.length, 5);
-  let msg = `Found **${products.length}** matching ${products.length === 1 ? 'variety' : 'varieties'}:\n\n`;
+  let msg = `Found **${products.length}** matching ${products.length === 1 ? 'product' : 'products'}:\n\n`;
   products.slice(0, maxShow).forEach(p => { msg += `${formatProductLine(p)}\n`; });
   if (products.length > maxShow) msg += `\n…and ${products.length - maxShow} more.`;
   return msg;
@@ -352,7 +366,7 @@ function handleGreeting(text) {
 }
 
 export const QUICK_ACTIONS = [
-  { id: 'search', label: '🛍 Search Products', message: 'Show me available mangoes' },
+  { id: 'search', label: '🛍 Search Products', message: 'Show me available mango products' },
   { id: 'recommend', label: '🥭 Best Mangoes', message: 'Recommend the best mangoes for me' },
   { id: 'orders', label: '📦 My Orders', message: 'Track my orders' },
   { id: 'cart', label: '🛒 My Cart', message: 'What\'s in my cart?' },
@@ -361,7 +375,7 @@ export const QUICK_ACTIONS = [
 ];
 
 export const WELCOME_MESSAGE = {
-  text: 'Hi! I\'m **🌱 farm2door AI** — your smart shopping and farming assistant.\n\nI can help you find mangoes, get personalized recommendations, track orders, manage your cart, and answer farming questions.\n\nWhat would you like to do today?',
+  text: 'Hi! I\'m **🌱 farm2door AI** — your smart shopping and farming assistant.\n\nI can help you find fresh mangoes and mango pickles, get personalized recommendations, track orders, manage your cart, and answer farming questions.\n\nWhat would you like to do today?',
 };
 
 export async function processMessage(text, context) {
@@ -376,7 +390,7 @@ export async function processMessage(text, context) {
   if (handleGreeting(text)) {
     const name = user?.first_name || user?.username;
     return {
-      text: `Hello${name ? ` ${name}` : ''}! 👋 I'm farm2door AI. Ask me to find mangoes, recommend varieties, check your orders, or share farming tips.`,
+      text: `Hello${name ? ` ${name}` : ''}! 👋 I'm farm2door AI. Ask me to find mangoes or pickles, get recommendations, check your orders, or share farming tips.`,
       actions: QUICK_ACTIONS.slice(0, 4).map(a => ({ label: a.label, type: 'send', value: a.message })),
     };
   }
@@ -412,13 +426,19 @@ export async function processMessage(text, context) {
     };
   }
 
-  if (/search|show|find|list|get|want|under|below|cheap|organic|available|mango/.test(t)) {
+  if (/search|show|find|list|get|want|under|below|cheap|organic|available|mango|pickles?/.test(t)) {
     const results = searchProducts(products, text);
+    const productType = extractProductType(text);
     const searchQuery = extractCategory(text) || normalize(text).replace(/show|find|search|mangoes|mango/g, '').trim();
     return {
       text: buildSearchText(results, text),
       actions: productActions(results),
-      links: results.length ? [{ label: 'View all in catalog', path: `/products${searchQuery ? `?search=${encodeURIComponent(searchQuery)}` : ''}` }] : [{ label: 'Browse Products', path: '/products' }],
+      links: results.length ? [{
+        label: 'View all in catalog',
+        path: productType
+          ? `/products?type=${productType}`
+          : `/products${searchQuery ? `?search=${encodeURIComponent(searchQuery)}` : ''}`,
+      }] : [{ label: 'Browse Products', path: '/products' }],
     };
   }
 
@@ -443,7 +463,7 @@ export async function processMessage(text, context) {
   const fallbackResults = searchProducts(products, text);
   if (fallbackResults.length) {
     return {
-      text: `I found these mangoes related to your question:\n\n${buildSearchText(fallbackResults, text)}`,
+      text: `I found these mango products related to your question:\n\n${buildSearchText(fallbackResults, text)}`,
       actions: productActions(fallbackResults),
     };
   }

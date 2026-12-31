@@ -69,7 +69,8 @@ export default function Footer() {
             <div className="footer-col">
               <h3 className="footer-heading">Shop</h3>
               <ul className="footer-links">
-                <li><FooterLink to="/products">All Mangoes</FooterLink></li>
+                <li><FooterLink to="/products">All Products</FooterLink></li>
+                <li><FooterLink to="/products?type=mango_pickle">Mango Pickles</FooterLink></li>
                 <li><FooterLink to="/products?category=alphonso">Alphonso</FooterLink></li>
                 <li><FooterLink to="/products?category=kesar">Kesar</FooterLink></li>
                 <li><FooterLink to="/products?category=dasheri">Dasheri</FooterLink></li>

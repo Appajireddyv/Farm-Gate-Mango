@@ -20,6 +20,8 @@ class Order(models.Model):
     payment_method = models.CharField(max_length=50, blank=True)  # upi, cod, card
     payment_id = models.CharField(max_length=200, blank=True)
     total_amount = models.DecimalField(max_digits=10, decimal_places=2)
+    delivery_fee = models.DecimalField(max_digits=8, decimal_places=2, default=0)
+    estimated_delivery_days = models.PositiveSmallIntegerField(default=1)
     delivery_address = models.TextField()
     delivery_pincode = models.CharField(max_length=10)
     notes = models.TextField(blank=True)

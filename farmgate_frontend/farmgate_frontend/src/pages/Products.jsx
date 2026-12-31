@@ -9,6 +9,7 @@ export default function Products() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState(() => new URLSearchParams(location.search).get('search') || '');
+  const [productType, setProductType] = useState(() => new URLSearchParams(location.search).get('type') || '');
   const [category, setCategory] = useState(() => new URLSearchParams(location.search).get('category') || '');
   const [sort, setSort] = useState('newest');
   const [page, setPage] = useState(1);
@@ -25,15 +26,26 @@ export default function Products() {
   }, [loading]);
 
   useEffect(() => {
-    productsAPI.list({ category: category || undefined, search: search || undefined, sort, page })
+    productsAPI.list({
+      product_type: productType || undefined,
+      category: category || undefined,
+      search: search || undefined,
+      sort,
+      page,
+    })
       .then(res => {
         setProducts(res.data.results || []);
         setPageInfo({ count: res.data.count, next: res.data.next, previous: res.data.previous });
       })
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [category, search, sort, page]);
+  }, [productType, category, search, sort, page]);
 
+  const changeProductType = value => {
+    setProductType(value);
+    if (value === 'mango_pickle') setCategory('');
+    setPage(1);
+  };
   const changeCategory = value => {
     setCategory(value);
     setPage(1);
@@ -61,8 +73,14 @@ export default function Products() {
 
   return (
     <div className="container section">
-      <h1 className="page-title">Fresh Mangoes</h1>
-      <p className="page-subtitle">Directly from farms across India · No middlemen</p>
+      <h1 className="page-title">
+        {productType === 'mango_pickle'
+          ? 'Mango Pickles'
+          : productType === 'fresh_mango'
+            ? 'Fresh Mangoes'
+            : 'Mangoes & Mango Products'}
+      </h1>
+      <p className="page-subtitle">Fresh fruit and farmer-made mango pickles · Direct from farms</p>
 
       {/* Filters */}
       <div style={{ display: 'flex', gap: '1rem', marginBottom: '2rem', flexWrap: 'wrap' }}>
@@ -82,9 +100,37 @@ export default function Products() {
           <option value="price_desc">Price: high to low</option>
           <option value="rating">Highest rated</option>
         </select>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }} aria-label="Filter by product type">
+            {[
+              { value: '', label: 'All products' },
+              { value: 'fresh_mango', label: 'Fresh mangoes' },
+              { value: 'mango_pickle', label: 'Mango pickles' },
+            ].map(type => (
+              <button
+                key={type.value}
+                type="button"
+                onClick={() => changeProductType(type.value)}
+                aria-pressed={productType === type.value}
+                style={{
+                  padding: '0.5rem 1rem',
+                  borderRadius: '50px',
+                  border: '2px solid',
+                  fontSize: '0.85rem',
+                  cursor: 'pointer',
+                  fontWeight: 600,
+                  background: productType === type.value ? '#2d6a4f' : 'white',
+                  borderColor: productType === type.value ? '#2d6a4f' : '#e5e7eb',
+                  color: productType === type.value ? 'white' : '#374151',
+                }}
+              >
+                {type.label}
+              </button>
+            ))}
+        </div>
+        {productType !== 'mango_pickle' && (
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           {categories.map(c => (
-          <button key={c.value} onClick={() => changeCategory(c.value)}
+            <button key={c.value} type="button" onClick={() => changeCategory(c.value)}
               style={{ padding: '0.5rem 1rem', borderRadius: '50px', border: '2px solid', fontSize: '0.85rem', cursor: 'pointer', fontWeight: 600, transition: 'all 0.2s',
                 background: category === c.value ? '#2d6a4f' : 'white', borderColor: category === c.value ? '#2d6a4f' : '#e5e7eb',
                 color: category === c.value ? 'white' : '#374151' }}>
@@ -92,13 +138,14 @@ export default function Products() {
             </button>
           ))}
         </div>
+        )}
       </div>
 
       {loading ? <div className="spinner" /> :
         filtered.length === 0 ?
-        <div className="empty-state"><div className="empty-state-icon">🔍</div><p>No mangoes found. Try different filters.</p></div> :
+        <div className="empty-state"><div className="empty-state-icon">🔍</div><p>No products found. Try different filters.</p></div> :
         <>
-          <div style={{ marginBottom: '1rem', color: '#6b7280', fontSize: '0.9rem' }}>{pageInfo.count} varieties available</div>
+          <div style={{ marginBottom: '1rem', color: '#6b7280', fontSize: '0.9rem' }}>{pageInfo.count} product(s) available</div>
           <div className="grid grid-3">
             {filtered.map(p => <ProductCard key={p.id} product={p} />)}
           </div>

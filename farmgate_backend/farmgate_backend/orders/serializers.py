@@ -28,7 +28,10 @@ class OrderCreateSerializer(StrictSerializer):
         max_length=50,
     )
     delivery_address = serializers.CharField(min_length=5, max_length=1000)
-    delivery_pincode = serializers.CharField(min_length=6, max_length=10)
+    delivery_pincode = serializers.RegexField(
+        regex=r'^[1-9]\d{5}$',
+        error_messages={'invalid': 'Enter a valid six-digit Indian PIN.'},
+    )
     payment_method = serializers.ChoiceField(choices=PAYMENT_METHODS)
     notes = serializers.CharField(max_length=500, required=False, allow_blank=True, default='')
 
@@ -69,7 +72,8 @@ class OrderSerializer(serializers.ModelSerializer):
         fields = [
             'id', 'customer', 'customer_name', 'farmer', 'farmer_name', 'status',
             'payment_status', 'payment_method', 'payment_id', 'total_amount',
-            'delivery_address', 'delivery_pincode', 'notes', 'items', 'created_at', 'updated_at',
+            'delivery_fee', 'estimated_delivery_days', 'delivery_address',
+            'delivery_pincode', 'notes', 'items', 'created_at', 'updated_at',
         ]
         read_only_fields = ['customer', 'farmer', 'total_amount']
 

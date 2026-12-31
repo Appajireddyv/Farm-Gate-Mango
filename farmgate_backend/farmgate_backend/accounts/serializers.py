@@ -5,6 +5,7 @@ from .models import User
 from farmgate_backend.serializers_base import StrictModelSerializer, StrictSerializer, strip_string_fields
 
 PHONE_RE = re.compile(r'^\d{10}$')
+PINCODE_RE = re.compile(r'^[1-9]\d{5}$')
 PASSWORD_MAX_LENGTH = 128
 
 
@@ -126,17 +127,78 @@ class LoginSerializer(StrictSerializer):
         return attrs
 
 
+class DeliveryPincodesField(serializers.Field):
+    def to_internal_value(self, data):
+        if isinstance(data, str):
+            pincodes = data.split(',')
+        elif isinstance(data, list):
+            pincodes = data
+        else:
+            raise serializers.ValidationError('Enter comma-separated PIN codes.')
+
+        normalized = []
+        for value in pincodes:
+            if not isinstance(value, str):
+                raise serializers.ValidationError('Each PIN code must contain six digits.')
+            pincode = value.strip()
+            if not pincode:
+                continue
+            if not PINCODE_RE.fullmatch(pincode):
+                raise serializers.ValidationError('Each PIN code must be a valid six-digit Indian PIN.')
+            if pincode not in normalized:
+                normalized.append(pincode)
+        if len(normalized) > 100:
+            raise serializers.ValidationError('You can configure up to 100 PIN codes.')
+        return normalized
+
+    def to_representation(self, value):
+        return value or []
+
+
+class EstimatedDeliveryDaysField(serializers.IntegerField):
+    def to_internal_value(self, data):
+        if data == '':
+            return None
+        return super().to_internal_value(data)
+
+
 class UserSerializer(StrictModelSerializer):
+    delivery_pincodes = DeliveryPincodesField(required=False)
+    delivery_fee = serializers.DecimalField(
+        max_digits=8, decimal_places=2, min_value=0, required=False,
+    )
+    estimated_delivery_days = EstimatedDeliveryDaysField(
+        min_value=1, required=False, allow_null=True,
+    )
+
     class Meta:
         model = User
         fields = [
             'id', 'username', 'email', 'first_name', 'last_name', 'role', 'phone',
-            'village', 'district', 'state', 'bio', 'profile_pic', 'is_verified', 'created_at',
+            'village', 'district', 'state', 'bio', 'profile_pic', 'is_verified',
+            'delivery_pincodes', 'delivery_fee', 'estimated_delivery_days', 'created_at',
         ]
         read_only_fields = ['id', 'created_at', 'is_verified', 'role', 'username']
 
     def validate(self, attrs):
         attrs = strip_string_fields(attrs)
+        delivery_fields = {'delivery_pincodes', 'delivery_fee', 'estimated_delivery_days'}
+        if self.instance.role != 'farmer' and delivery_fields.intersection(attrs):
+            raise serializers.ValidationError(
+                {'delivery_pincodes': ['Only farmers can configure delivery settings.']}
+            )
+        if self.instance.role == 'farmer':
+            pincodes = attrs.get('delivery_pincodes', self.instance.delivery_pincodes)
+            estimated_days = attrs.get(
+                'estimated_delivery_days',
+                self.instance.estimated_delivery_days,
+            )
+            if pincodes and estimated_days is None:
+                raise serializers.ValidationError({
+                    'estimated_delivery_days': [
+                        'Set an estimated delivery time before enabling PIN coverage.'
+                    ]
+                })
         if attrs.get('email'):
             email = attrs['email'].strip().lower()
             if User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists():

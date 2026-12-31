@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
-import { Heart, ShoppingCart, User, LogOut, Plus, LayoutDashboard, Menu, X } from 'lucide-react';
+import { ShoppingCart, User, LogOut, Plus, LayoutDashboard, Menu, X } from 'lucide-react';
 import logo from '../assets/logo.jpeg';
 import { resolveMediaUrl } from '../api';
 import toast from 'react-hot-toast';
@@ -43,8 +43,8 @@ export default function Navbar() {
           <Link to="/products" onClick={() => setMenuOpen(false)}>Shop</Link>
         )}
         {(!user || user.role === 'customer') && (
-          <Link to="/wishlist" className="nav-icon-link" onClick={() => setMenuOpen(false)} aria-label="Saved mangoes">
-            <Heart size={20} />
+          <Link to="/wishlist" className="nav-icon-link" onClick={() => setMenuOpen(false)}>
+            Wishlist
             {wishlistIds.length > 0 && <span className="cart-badge">{wishlistIds.length}</span>}
           </Link>
         )}

@@ -2,12 +2,33 @@ from django.db import models
 from accounts.models import User
 
 class Product(models.Model):
-    UNIT_CHOICES = [('kg', 'Kilogram'), ('box', 'Box'), ('dozen', 'Dozen'), ('piece', 'Piece')]
+    PRODUCT_TYPE_CHOICES = [
+        ('fresh_mango', 'Fresh mango'),
+        ('mango_pickle', 'Mango pickle'),
+    ]
+    UNIT_CHOICES = [
+        ('kg', 'Kilogram'),
+        ('box', 'Box'),
+        ('dozen', 'Dozen'),
+        ('piece', 'Piece'),
+        ('jar', 'Jar'),
+        ('pack', 'Pack'),
+    ]
     CATEGORY_CHOICES = [('alphonso', 'Alphonso'), ('kesar', 'Kesar'), ('dasheri', 'Dasheri'), ('langra', 'Langra'), ('totapuri', 'Totapuri'), ('other', 'Other')]
 
     farmer = models.ForeignKey(User, on_delete=models.CASCADE, related_name='products')
     name = models.CharField(max_length=200)
-    category = models.CharField(max_length=20, choices=CATEGORY_CHOICES, default='other')
+    product_type = models.CharField(
+        max_length=20,
+        choices=PRODUCT_TYPE_CHOICES,
+        default='fresh_mango',
+    )
+    category = models.CharField(
+        max_length=20,
+        choices=CATEGORY_CHOICES,
+        default='other',
+        blank=True,
+    )
     description = models.TextField()
     price_per_unit = models.DecimalField(max_digits=8, decimal_places=2)
     unit = models.CharField(max_length=10, choices=UNIT_CHOICES, default='kg')
@@ -24,6 +45,7 @@ class Product(models.Model):
         indexes = [
             models.Index(fields=['is_available', '-created_at']),
             models.Index(fields=['category', 'is_available']),
+            models.Index(fields=['product_type', 'is_available']),
             models.Index(fields=['farmer', '-created_at']),
         ]
 

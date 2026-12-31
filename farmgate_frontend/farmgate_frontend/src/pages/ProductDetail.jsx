@@ -10,7 +10,8 @@ export default function ProductDetail() {
   const { id } = useParams();
   const [product, setProduct] = useState(null);
   const [qty, setQty] = useState(1);
-  const [loading, setLoading] = useState(true);
+  const [loadedProductId, setLoadedProductId] = useState(null);
+  const [loadError, setLoadError] = useState(false);
   const [reviewForm, setReviewForm] = useState({ rating: 5, comment: '' });
   const [reviewPhoto, setReviewPhoto] = useState(null);
   const [selectedImage, setSelectedImage] = useState(0);
@@ -22,18 +23,30 @@ export default function ProductDetail() {
   const { addToCart } = useCart();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const loading = loadedProductId !== id;
 
   useEffect(() => {
+    let active = true;
     productsAPI.detail(id)
       .then(res => {
+        if (!active) return;
         setProduct(res.data);
+        setLoadError(false);
+        setLoadedProductId(id);
         setSelectedImage(0);
         setQty(res.data.min_order_qty || 1);
         const stored = JSON.parse(localStorage.getItem('recentlyViewed') || '[]');
         const next = [res.data.id, ...stored.filter(item => item !== res.data.id)].slice(0, 8);
         localStorage.setItem('recentlyViewed', JSON.stringify(next));
       })
-      .finally(() => setLoading(false));
+      .catch(() => {
+        if (active) {
+          setProduct(null);
+          setLoadError(true);
+          setLoadedProductId(id);
+        }
+      })
+    return () => { active = false; };
   }, [id]);
 
   useEffect(() => {
@@ -117,11 +130,27 @@ export default function ProductDetail() {
   };
 
   if (loading) return <div className="spinner" style={{ marginTop: '4rem' }} />;
-  if (!product) return <div className="container section"><p>Product not found.</p></div>;
+  if (!product) {
+    return (
+      <div className="container section">
+        <p>{loadError ? 'Could not load this product. Please try again.' : 'Product not found.'}</p>
+        <Link to="/products" className="btn btn-primary">Browse products</Link>
+      </div>
+    );
+  }
 
   const imageUrl = resolveMediaUrl(product.image);
   const galleryImages = [imageUrl, ...(product.gallery || []).map(resolveMediaUrl)].filter(Boolean);
   const selectedProductImage = galleryImages[selectedImage];
+  const isPickle = product.product_type === 'mango_pickle';
+  const varietyName = {
+    alphonso: 'Alphonso',
+    kesar: 'Kesar',
+    dasheri: 'Dasheri',
+    langra: 'Langra',
+    totapuri: 'Totapuri',
+    other: 'Other',
+  }[product.category] || 'Other';
   const tasteNotes = {
     alphonso: 'Aromatic and rich, with a smooth, sweet finish.',
     kesar: 'Fragrant and sweet, commonly enjoyed ripe or in desserts.',
@@ -143,7 +172,7 @@ export default function ProductDetail() {
           <div className="product-image-card">
             {selectedProductImage
               ? <img src={selectedProductImage} alt={`${product.name} photo ${selectedImage + 1}`} />
-              : '🥭'
+              : isPickle ? '🫙' : '🥭'
             }
           </div>
           {galleryImages.length > 1 && (
@@ -168,7 +197,8 @@ export default function ProductDetail() {
         <div>
           <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.8rem', flexWrap: 'wrap' }}>
             {product.is_organic && <span className="badge badge-green" title="Organic status is provided by the farmer"><Leaf size={10} /> Farmer-listed organic</span>}
-            <span className="badge badge-amber">{product.category}</span>
+            <span className="badge badge-amber">{isPickle ? 'Mango pickle' : 'Fresh mango'}</span>
+            {!isPickle && <span className="badge badge-amber">{varietyName}</span>}
             {product.stock > 0 ? <span className="badge" style={{ background: '#d1fae5', color: '#065f46' }}>In Stock</span> : <span className="badge badge-red">Out of Stock</span>}
           </div>
           <h1 className="display-font" style={{ fontSize: '2.2rem', marginBottom: '0.5rem' }}>{product.name}</h1>
@@ -190,10 +220,12 @@ export default function ProductDetail() {
 
           <p style={{ color: '#374151', lineHeight: 1.7, marginBottom: '1.5rem' }}>{product.description}</p>
 
-          <div className="product-taste-guide">
-            <span className="product-taste-eyebrow">Taste &amp; texture</span>
-            <p>{tasteNotes}</p>
-          </div>
+          {!isPickle && (
+            <div className="product-taste-guide">
+              <span className="product-taste-eyebrow">Taste &amp; texture</span>
+              <p>{tasteNotes}</p>
+            </div>
+          )}
 
           {product.harvest_date && (
             <div style={{ background: '#f0fdf4', padding: '0.8rem 1rem', borderRadius: '10px', marginBottom: '1.5rem', fontSize: '0.9rem', color: '#166534' }}>

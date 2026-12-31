@@ -6,6 +6,7 @@ from .models import Product, ProductImage, ProductReview
 from farmgate_backend.serializers_base import StrictModelSerializer, StrictSerializer, strip_string_fields
 
 CATEGORY_CHOICES = [choice[0] for choice in Product.CATEGORY_CHOICES]
+PRODUCT_TYPE_CHOICES = [choice[0] for choice in Product.PRODUCT_TYPE_CHOICES]
 UNIT_CHOICES = [choice[0] for choice in Product.UNIT_CHOICES]
 
 
@@ -82,7 +83,12 @@ class ProductSerializer(StrictModelSerializer):
         write_only=True,
         max_length=5,
     )
-    category = serializers.ChoiceField(choices=CATEGORY_CHOICES)
+    product_type = serializers.ChoiceField(choices=PRODUCT_TYPE_CHOICES, required=False)
+    category = serializers.ChoiceField(
+        choices=CATEGORY_CHOICES,
+        required=False,
+        allow_blank=True,
+    )
     unit = serializers.ChoiceField(choices=UNIT_CHOICES)
     name = serializers.CharField(max_length=200)
     description = serializers.CharField(max_length=5000)
@@ -95,10 +101,10 @@ class ProductSerializer(StrictModelSerializer):
     class Meta:
         model = Product
         fields = [
-            'id', 'farmer', 'farmer_name', 'farmer_village', 'name', 'category', 'description',
-            'price_per_unit', 'unit', 'stock', 'image', 'is_organic', 'is_available',
-            'min_order_qty', 'harvest_date', 'gallery', 'additional_images', 'can_review',
-            'reviews', 'avg_rating', 'created_at',
+            'id', 'farmer', 'farmer_name', 'farmer_village', 'name', 'product_type',
+            'category', 'description', 'price_per_unit', 'unit', 'stock', 'image',
+            'is_organic', 'is_available', 'min_order_qty', 'harvest_date', 'gallery',
+            'additional_images', 'can_review', 'reviews', 'avg_rating', 'created_at',
         ]
         read_only_fields = ['farmer']
 
@@ -117,7 +123,31 @@ class ProductSerializer(StrictModelSerializer):
         return product
 
     def validate(self, attrs):
-        return strip_string_fields(attrs)
+        attrs = strip_string_fields(attrs)
+        product_type = attrs.get(
+            'product_type',
+            self.instance.product_type if self.instance else 'fresh_mango',
+        )
+        category = attrs.get(
+            'category',
+            self.instance.category if self.instance else 'other',
+        )
+        unit = attrs.get('unit', self.instance.unit if self.instance else 'kg')
+        if product_type == 'mango_pickle':
+            attrs['category'] = ''
+            if unit not in {'jar', 'pack'}:
+                raise serializers.ValidationError({
+                    'unit': ['Mango pickles must be listed by jar or pack.']
+                })
+        elif not category:
+            raise serializers.ValidationError({
+                'category': ['Choose a mango variety for fresh mango products.']
+            })
+        elif unit not in {'kg', 'box', 'dozen', 'piece'}:
+            raise serializers.ValidationError({
+                'unit': ['Fresh mangoes must be listed by kg, box, dozen, or piece.']
+            })
+        return attrs
 
     def validate_additional_images(self, images):
         existing_count = self.instance.gallery_images.count() if self.instance else 0

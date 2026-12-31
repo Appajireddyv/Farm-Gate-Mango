@@ -63,13 +63,29 @@ class PlaceOrderView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
-        farmer = User.objects.get(id=farmer_ids.pop())
+        farmer = User.objects.select_for_update().get(id=farmer_ids.pop())
+        delivery_quote = farmer.delivery_quote_for(data['delivery_pincode'])
+        if not delivery_quote['configured']:
+            return Response(
+                {'delivery_pincode': ['This farmer has not configured delivery coverage yet.']},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if not delivery_quote['available']:
+            return Response(
+                {'delivery_pincode': ['This farmer does not deliver to this PIN code.']},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        delivery_fee = delivery_quote['delivery_fee']
+        estimated_delivery_days = delivery_quote['estimated_delivery_days']
         total = 0
 
         order = Order.objects.create(
             customer=request.user,
             farmer=farmer,
             total_amount=0,
+            delivery_fee=delivery_fee,
+            estimated_delivery_days=estimated_delivery_days,
             delivery_address=data['delivery_address'],
             delivery_pincode=data['delivery_pincode'],
             payment_method=data['payment_method'],
@@ -91,7 +107,7 @@ class PlaceOrderView(APIView):
             product.stock = max(0, product.stock - qty)
             product.save()
 
-        order.total_amount = total
+        order.total_amount = total + delivery_fee
         if data['payment_method'] == 'cod':
             order.payment_status = 'unpaid'
         order.save()

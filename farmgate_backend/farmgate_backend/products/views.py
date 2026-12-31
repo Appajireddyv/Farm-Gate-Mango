@@ -15,6 +15,7 @@ from .serializers import (
     ProductReviewSerializer,
     ProductReviewCreateSerializer,
     CATEGORY_CHOICES,
+    PRODUCT_TYPE_CHOICES,
 )
 
 class ProductCatalogPagination(PageNumberPagination):
@@ -50,6 +51,7 @@ class ProductListCreateView(generics.ListCreateAPIView):
     def get_queryset(self):
         qs = Product.objects.filter(is_available=True).select_related('farmer')
         category = self.request.query_params.get('category')
+        product_type = self.request.query_params.get('product_type')
         farmer_id = self.request.query_params.get('farmer')
         search = self.request.query_params.get('search', '').strip()
         sort = self.request.query_params.get('sort', 'newest')
@@ -57,6 +59,10 @@ class ProductListCreateView(generics.ListCreateAPIView):
             if category not in CATEGORY_CHOICES:
                 raise ValidationError({'category': ['Invalid category.']})
             qs = qs.filter(category=category)
+        if product_type is not None:
+            if product_type not in PRODUCT_TYPE_CHOICES:
+                raise ValidationError({'product_type': ['Invalid product type.']})
+            qs = qs.filter(product_type=product_type)
         if farmer_id is not None:
             try:
                 farmer_pk = int(farmer_id)

@@ -12,6 +12,7 @@ urlpatterns = [
     path('login/', views.LoginView.as_view()),
     path('profile/', views.ProfileView.as_view()),
     path('farmers/', views.FarmerListView.as_view()),
+    path('farmers/<int:pk>/delivery/', views.FarmerDeliveryOptionsView.as_view()),
     path('farmers/<int:pk>/', views.FarmerDetailView.as_view()),
     path('token/refresh/', views.CookieTokenRefreshView.as_view()),
 ]

@@ -1,3 +1,7 @@
+import os
+from pathlib import Path
+from unittest.mock import patch
+
 from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.core import mail
@@ -6,6 +10,50 @@ from rest_framework.test import APIClient, APITestCase
 from .models import RegistrationOTP, User
 
 from .otp_utils import OTPDeliveryError, send_otp_sms
+from farmgate_backend.database import get_databases
+
+
+class DatabaseTLSConfigurationTests(SimpleTestCase):
+    def test_remote_postgres_url_requires_full_certificate_verification(self):
+        environment = {
+            'DATABASE_URL': 'postgres://test-user:test-password@db.example:5432/farmgate',
+            'USE_SQLITE': '',
+            'DEBUG': 'true',
+            'DB_SSLROOTCERT': r'C:\certs\provider-ca.crt',
+        }
+
+        with patch.dict(os.environ, environment):
+            database = get_databases(Path('.'))['default']
+
+        self.assertEqual(database['OPTIONS']['sslmode'], 'verify-full')
+        self.assertEqual(database['OPTIONS']['sslrootcert'], r'C:\certs\provider-ca.crt')
+
+    def test_local_postgres_does_not_require_tls(self):
+        environment = {
+            'DATABASE_URL': '',
+            'USE_SQLITE': '',
+            'DEBUG': 'false',
+            'DB_HOST': '127.0.0.1',
+            'DB_SSLROOTCERT': '',
+        }
+
+        with patch.dict(os.environ, environment):
+            database = get_databases(Path('.'))['default']
+
+        self.assertNotIn('sslmode', database['OPTIONS'])
+
+    def test_remote_postgres_host_requires_full_certificate_verification(self):
+        environment = {
+            'DATABASE_URL': '',
+            'USE_SQLITE': '',
+            'DB_HOST': 'postgres.example',
+            'DB_SSLROOTCERT': '',
+        }
+
+        with patch.dict(os.environ, environment):
+            database = get_databases(Path('.'))['default']
+
+        self.assertEqual(database['OPTIONS']['sslmode'], 'verify-full')
 
 
 class LoadConfigurationTests(SimpleTestCase):
@@ -211,6 +259,72 @@ class ProfileUpdateTests(APITestCase):
         }, format='json')
 
         self.assertEqual(response.status_code, 400)
+
+
+class FarmerDeliverySettingsTests(APITestCase):
+    def setUp(self):
+        self.farmer = User.objects.create_user(
+            username='delivery-farmer',
+            role='farmer',
+            delivery_pincodes=['123456', '654321'],
+            delivery_fee='20.00',
+            estimated_delivery_days=3,
+        )
+
+    def test_farmer_can_configure_delivery_from_profile(self):
+        self.client.force_authenticate(user=self.farmer)
+
+        response = self.client.patch('/api/auth/profile/', {
+            'delivery_pincodes': '123456, 654321',
+            'delivery_fee': '15.50',
+            'estimated_delivery_days': '2',
+        }, format='multipart')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['delivery_pincodes'], ['123456', '654321'])
+        self.assertEqual(response.data['delivery_fee'], '15.50')
+        self.assertEqual(response.data['estimated_delivery_days'], 2)
+
+    def test_farmer_cannot_enable_coverage_without_delivery_estimate(self):
+        self.client.force_authenticate(user=self.farmer)
+
+        response = self.client.patch('/api/auth/profile/', {
+            'delivery_pincodes': '111111',
+            'estimated_delivery_days': '',
+        }, format='multipart')
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('estimated_delivery_days', response.data)
+
+    def test_customers_cannot_update_farmer_delivery_settings(self):
+        customer = User.objects.create_user(username='delivery-customer', role='customer')
+        self.client.force_authenticate(user=customer)
+
+        response = self.client.patch('/api/auth/profile/', {
+            'delivery_pincodes': '123456',
+        }, format='multipart')
+
+        self.assertEqual(response.status_code, 400)
+
+    def test_public_delivery_check_returns_quote_without_exposing_coverage_list(self):
+        response = self.client.get(
+            f'/api/auth/farmers/{self.farmer.id}/delivery/?pincode=123456'
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.data['configured'])
+        self.assertTrue(response.data['available'])
+        self.assertEqual(str(response.data['delivery_fee']), '20.00')
+        self.assertEqual(response.data['estimated_delivery_days'], 3)
+
+    def test_public_delivery_check_reports_unserviceable_pin(self):
+        response = self.client.get(
+            f'/api/auth/farmers/{self.farmer.id}/delivery/?pincode=111111'
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(response.data['available'])
+        self.assertIsNone(response.data['delivery_fee'])
 
 
 class HttpOnlyAuthCookieTests(TestCase):

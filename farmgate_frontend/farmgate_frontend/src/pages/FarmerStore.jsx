@@ -64,7 +64,7 @@ export default function FarmerStore() {
       <div className="container section">
         <div className="empty-state">
           <p>{error || 'This farmer profile could not be found.'}</p>
-          <Link to="/products" className="btn btn-primary">Browse mangoes</Link>
+          <Link to="/products" className="btn btn-primary">Browse products</Link>
         </div>
       </div>
     );

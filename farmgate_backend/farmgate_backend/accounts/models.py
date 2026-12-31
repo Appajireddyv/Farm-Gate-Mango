@@ -13,9 +13,22 @@ class User(AbstractUser):
     state = models.CharField(max_length=100, blank=True)
     profile_pic = models.ImageField(upload_to='profiles/', blank=True, null=True)
     bio = models.TextField(blank=True)
+    delivery_pincodes = models.JSONField(default=list, blank=True)
+    delivery_fee = models.DecimalField(max_digits=8, decimal_places=2, default=0)
+    estimated_delivery_days = models.PositiveSmallIntegerField(blank=True, null=True)
     is_verified = models.BooleanField(default=False)
     google_id = models.CharField(max_length=255, unique=True, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    def delivery_quote_for(self, pincode):
+        configured = bool(self.delivery_pincodes) and self.estimated_delivery_days is not None
+        available = configured and pincode in self.delivery_pincodes
+        return {
+            'configured': configured,
+            'available': available,
+            'delivery_fee': self.delivery_fee if available else None,
+            'estimated_delivery_days': self.estimated_delivery_days if available else None,
+        }
 
     def __str__(self):
         return f"{self.username} ({self.role})"

@@ -101,6 +101,7 @@ Backend configuration is documented by the comments in `farmgate_backend/farmgat
 - `DEBUG`: set to `False` in production.
 - `ALLOWED_HOSTS`, `CORS_ALLOWED_ORIGINS`, and `CSRF_TRUSTED_ORIGINS`: configure for the deployment domains.
 - `DATABASE_URL` or `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_PORT`: PostgreSQL connection.
+- Remote PostgreSQL connections require TLS with certificate and hostname verification (`sslmode=verify-full`); set `DB_SSLROOTCERT` to your provider's CA bundle when needed. Local loopback PostgreSQL and explicitly selected SQLite remain suitable for development.
 - `REDIS_URL`: shared Redis connection; recommended when running multiple backend workers.
 - `GOOGLE_OAUTH_CLIENT_ID`: OAuth client identifier used by the backend.
 - `THROTTLE_ANON`, `THROTTLE_USER`, `THROTTLE_AUTH`: API request rate limits.
@@ -116,18 +117,19 @@ All API routes use the `/api/` prefix. Authentication uses JWT access tokens.
 
 | Area | Routes |
 | --- | --- |
-| Authentication | `/api/auth/register/`, `/api/auth/login/`, `/api/auth/google/`, `/api/auth/profile/`, `/api/auth/farmers/`, `/api/auth/farmers/<id>/` |
+| Authentication | `/api/auth/register/`, `/api/auth/login/`, `/api/auth/google/`, `/api/auth/profile/`, `/api/auth/farmers/`, `/api/auth/farmers/<id>/`, `/api/auth/farmers/<id>/delivery/?pincode=<six-digit-PIN>` |
 | Farmer registration | `/api/auth/farmer/send-otp/`, `/api/auth/farmer/verify-otp/` |
 | Products | `/api/products/`, `/api/products/<id>/`, `/api/products/my/`, `/api/products/<id>/review/`, `/api/products/<id>/restock-alert/` |
 | Orders | `/api/orders/place/`, `/api/orders/my/`, `/api/orders/farmer/`, `/api/orders/<id>/` |
 | Django admin | `/admin/` |
 
-Product listing supports optional `category` and `farmer` query parameters. Browser clients authenticate with HttpOnly cookies and send the CSRF token on state-changing requests.
+The catalog supports fresh mangoes and mango pickles. Existing listings remain fresh mangoes after migration; fresh listings use a mango variety, while pickles are listed by jar or pack. Farmers can include ingredients, net quantity, storage, and best-before information in the pickle description.
+Product listing supports optional `product_type` (`fresh_mango` or `mango_pickle`), `category` (fresh-mango variety), and `farmer` query parameters. Browser clients authenticate with HttpOnly cookies and send the CSRF token on state-changing requests.
 The public farmer directory is paginated (12 results by default, maximum 48); each public farmer store is available at `/api/auth/farmers/<id>/` without exposing email or phone.
 Product listing also supports `search` and `sort` query parameters. Supported sort values are `newest`, `price_asc`, `price_desc`, and `rating`.
 The product catalog is paginated at 24 results per page (maximum 48 with `page_size`) and returns `count`, `next`, `previous`, and `results`; list results omit review bodies to keep responses small.
 Customers can cancel orders while they are `pending` or `confirmed`; cancellation automatically restores the reserved product stock. Farmers can update fulfillment statuses in valid sequence.
-Checkout currently supports Cash on Delivery only. Delivery PIN codes are collected but serviceability and delivery fees are not configured, so customers should confirm those details with the farmer. Digital payment options and the previously advertised first-order offer are not enabled.
+Checkout currently supports Cash on Delivery only. Farmers configure up to 100 serviceable PIN codes, a per-order delivery fee, and estimated delivery time in their profile. Customers must check their PIN before ordering; checkout rejects unconfigured or unsupported PINs, and the delivery fee and estimate are saved with the order. Digital payment options and the previously advertised first-order offer are not enabled.
 Product pages support additional gallery photos and optional review photos. Reviews require a delivered order; verified-purchase labels reflect that check. Restock email alerts require a customer email address and configured backend email delivery (`EMAIL_HOST`).
 
 ## Tests and Quality Checks
@@ -156,7 +158,7 @@ Do not use Django's development server in production. The backend includes `guni
 gunicorn -c gunicorn.conf.py farmgate_backend.wsgi:application
 ```
 
-Set `DEBUG=False`, a unique secret key, production database and Redis URLs, host/origin allowlists, and worker/thread settings for the deployment. Tune Gunicorn worker counts against the instance's CPU, memory, and database connection limits; a worker setting alone cannot guarantee a user capacity or response time.
+Set `DEBUG=False`, a unique secret key, production database and Redis URLs, host/origin allowlists, and worker/thread settings for the deployment. Remote PostgreSQL connections enforce TLS certificate and hostname verification; provide the database provider's CA bundle through `DB_SSLROOTCERT` when required. Tune Gunicorn worker counts against the instance's CPU, memory, and database connection limits; a worker setting alone cannot guarantee a user capacity or response time.
 Use Redis for shared throttling across multiple backend workers/instances, and configure the database connection limit for the combined worker/thread count. Validate capacity using the isolated staging procedure in [the load-testing guide](farmgate_backend/farmgate_backend/LOAD_TESTING.md); 1000 simultaneous requests cannot be guaranteed by application code alone.
 
 For a repeatable 500-virtual-user staging test, follow [the backend load-testing guide](farmgate_backend/farmgate_backend/LOAD_TESTING.md). Use a production-like staging environment and evaluate latency percentiles, errors, CPU/memory, database connections, and Redis. The development setup and unit tests do not certify a sub-second response time or 500-user production capacity.
