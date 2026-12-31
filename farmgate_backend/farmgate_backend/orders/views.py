@@ -2,6 +2,7 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from django.db import transaction
+from rest_framework.exceptions import ValidationError
 from .models import Order, OrderItem
 from .serializers import OrderSerializer, OrderCreateSerializer, OrderStatusUpdateSerializer
 from products.models import Product
@@ -134,9 +135,50 @@ class OrderDetailView(generics.RetrieveUpdateAPIView):
         order = self.get_object()
         serializer = OrderStatusUpdateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        if 'status' in serializer.validated_data:
-            order.status = serializer.validated_data['status']
-        if 'payment_status' in serializer.validated_data:
-            order.payment_status = serializer.validated_data['payment_status']
+        updates = serializer.validated_data
+        old_status = order.status
+
+        if 'status' in updates:
+            new_status = updates['status']
+            if request.user.role == 'customer':
+                if new_status != 'cancelled':
+                    raise ValidationError({'status': ['Customers can only cancel an order.']})
+                if old_status not in ('pending', 'confirmed'):
+                    raise ValidationError({'status': ['This order can no longer be cancelled.']})
+            else:
+                allowed = {
+                    'pending': {'confirmed', 'cancelled'},
+                    'confirmed': {'packed', 'cancelled'},
+                    'packed': {'shipped', 'cancelled'},
+                    'shipped': {'delivered'},
+                    'delivered': set(),
+                    'cancelled': set(),
+                }
+                if new_status not in allowed[old_status]:
+                    raise ValidationError({
+                        'status': [f'Cannot change order status from {old_status} to {new_status}.']
+                    })
+
+            if new_status == 'cancelled' and old_status != 'cancelled':
+                with transaction.atomic():
+                    order_items = list(
+                        OrderItem.objects.select_for_update().filter(order_id=order.id)
+                    )
+                    for item in order_items:
+                        if item.product_id:
+                            product = Product.objects.select_for_update().get(pk=item.product_id)
+                            product.stock += item.quantity
+                            product.save(update_fields=['stock', 'updated_at'])
+                    order.status = 'cancelled'
+                    order.save(update_fields=['status', 'updated_at'])
+                    return Response(OrderSerializer(order).data)
+
+            order.status = new_status
+
+        if 'payment_status' in updates:
+            if request.user.role != 'farmer':
+                raise ValidationError({'payment_status': ['Only the farmer can update payment status.']})
+            order.payment_status = updates['payment_status']
+
         order.save()
         return Response(OrderSerializer(order).data)

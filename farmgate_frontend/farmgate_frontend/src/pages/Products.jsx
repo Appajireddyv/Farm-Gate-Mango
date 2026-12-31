@@ -2,19 +2,15 @@ import { useState, useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
 import { productsAPI } from '../api';
 import ProductCard from '../components/ProductCard';
-import { Search, Filter } from 'lucide-react';
+import { Search } from 'lucide-react';
 
 export default function Products() {
   const location = useLocation();
-  const query = new URLSearchParams(location.search);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState(query.get('search') || '');
+  const [search, setSearch] = useState(() => new URLSearchParams(location.search).get('search') || '');
   const [category, setCategory] = useState('');
-
-  useEffect(() => {
-    setSearch(query.get('search') || '');
-  }, [location.search]);
+  const [sort, setSort] = useState('newest');
 
   // Auto-scroll when navigating from AI assistant
   useEffect(() => {
@@ -27,11 +23,11 @@ export default function Products() {
   }, [loading]);
 
   useEffect(() => {
-    productsAPI.list({ category: category || undefined })
+    productsAPI.list({ category: category || undefined, search: search || undefined, sort })
       .then(res => setProducts(res.data))
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [category]);
+  }, [category, search, sort]);
 
   const filtered = products.filter(p => p.name.toLowerCase().includes(search.toLowerCase()) || p.farmer_name.toLowerCase().includes(search.toLowerCase()));
 
@@ -56,6 +52,18 @@ export default function Products() {
           <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }} />
           <input className="form-control" style={{ paddingLeft: '2.2rem' }} placeholder="Search mangoes or farmers..." value={search} onChange={e => setSearch(e.target.value)} />
         </div>
+        <select
+          className="form-select"
+          value={sort}
+          onChange={e => setSort(e.target.value)}
+          aria-label="Sort mangoes"
+          style={{ width: 'auto', minWidth: '170px' }}
+        >
+          <option value="newest">Newest first</option>
+          <option value="price_asc">Price: low to high</option>
+          <option value="price_desc">Price: high to low</option>
+          <option value="rating">Highest rated</option>
+        </select>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
           {categories.map(c => (
             <button key={c.value} onClick={() => setCategory(c.value)}

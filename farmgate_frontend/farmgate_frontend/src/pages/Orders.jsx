@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ordersAPI } from '../api';
-import { Package, Truck, CheckCircle, Clock, XCircle } from 'lucide-react';
+import { XCircle } from 'lucide-react';
+import toast from 'react-hot-toast';
+import { useAuth } from '../context/AuthContext';
 
 const STATUS_STEPS = ['pending', 'confirmed', 'packed', 'shipped', 'delivered'];
 
@@ -62,8 +64,10 @@ export default function Orders() {
 
 export function OrderDetail() {
   const { id } = useParams();
+  const { user } = useAuth();
   const [order, setOrder] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     ordersAPI.detail(id).then(res => setOrder(res.data)).finally(() => setLoading(false));
@@ -73,6 +77,20 @@ export function OrderDetail() {
   if (!order) return <div className="container section">Order not found</div>;
 
   const stepIdx = STATUS_STEPS.indexOf(order.status);
+
+  const cancelOrder = async () => {
+    if (!window.confirm('Cancel this order? Your stock items will be returned.')) return;
+    setCancelling(true);
+    try {
+      const res = await ordersAPI.updateStatus(id, { status: 'cancelled' });
+      setOrder(res.data);
+      toast.success('Order cancelled successfully');
+    } catch (err) {
+      toast.error(err.response?.data?.status?.[0] || 'Could not cancel the order');
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   return (
     <div className="container section">
@@ -145,6 +163,11 @@ export function OrderDetail() {
               {order.notes && <p style={{ fontSize: '0.85rem', color: '#6b7280', marginTop: '0.5rem', fontStyle: 'italic' }}>Note: {order.notes}</p>}
             </div>
           </div>
+          {user?.role === 'customer' && ['pending', 'confirmed'].includes(order.status) && (
+            <button className="btn btn-danger" onClick={cancelOrder} disabled={cancelling}>
+              <XCircle size={16} /> {cancelling ? 'Cancelling...' : 'Cancel Order'}
+            </button>
+          )}
         </div>
       </div>
     </div>

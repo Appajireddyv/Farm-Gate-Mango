@@ -1,6 +1,6 @@
 from django.test import TestCase
 from rest_framework.request import Request
-from rest_framework.test import APIRequestFactory
+from rest_framework.test import APIRequestFactory, APITestCase
 
 from accounts.models import User
 from orders.models import Order, OrderItem
@@ -46,3 +46,71 @@ class OrderSerializationQueryTests(TestCase):
 			serialized = OrderSerializer(queryset, many=True).data
 
 		self.assertEqual(len(serialized), 3)
+
+
+class OrderStatusTests(APITestCase):
+	def setUp(self):
+		self.customer = User.objects.create_user(username='customer', role='customer')
+		self.farmer = User.objects.create_user(username='farmer', role='farmer')
+		self.product = Product.objects.create(
+			farmer=self.farmer,
+			name='Mango',
+			description='Fresh mangoes',
+			price_per_unit='50.00',
+			stock=10,
+		)
+		self.order = Order.objects.create(
+			customer=self.customer,
+			farmer=self.farmer,
+			total_amount='100.00',
+			delivery_address='Test address',
+			delivery_pincode='123456',
+		)
+		OrderItem.objects.create(
+			order=self.order,
+			product=self.product,
+			product_name=self.product.name,
+			quantity=2,
+			price_per_unit=self.product.price_per_unit,
+			unit=self.product.unit,
+		)
+		self.product.stock -= 2
+		self.product.save(update_fields=['stock'])
+
+	def test_customer_can_cancel_pending_order_and_stock_is_restored(self):
+		self.client.force_authenticate(user=self.customer)
+		response = self.client.patch(
+			f'/api/orders/{self.order.id}/',
+			{'status': 'cancelled'},
+			format='json',
+		)
+
+		self.assertEqual(response.status_code, 200)
+		self.order.refresh_from_db()
+		self.product.refresh_from_db()
+		self.assertEqual(self.order.status, 'cancelled')
+		self.assertEqual(self.product.stock, 10)
+
+	def test_customer_cannot_change_order_to_fulfillment_status(self):
+		self.client.force_authenticate(user=self.customer)
+		response = self.client.patch(
+			f'/api/orders/{self.order.id}/',
+			{'status': 'delivered'},
+			format='json',
+		)
+
+		self.assertEqual(response.status_code, 400)
+		self.order.refresh_from_db()
+		self.assertEqual(self.order.status, 'pending')
+
+	def test_farmer_cannot_skip_order_status(self):
+		self.client.force_authenticate(user=self.farmer)
+		response = self.client.patch(
+			f'/api/orders/{self.order.id}/',
+			{'status': 'delivered'},
+			format='json',
+		)
+
+		self.assertEqual(response.status_code, 400)
+		self.order.refresh_from_db()
+		self.assertEqual(self.order.status, 'pending')

@@ -1,6 +1,7 @@
 from rest_framework import generics, permissions, status
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
+from django.db.models import Avg, Q
 from .models import Product, ProductReview
 from .serializers import (
     ProductSerializer,
@@ -32,6 +33,8 @@ class ProductListCreateView(generics.ListCreateAPIView):
         qs = Product.objects.filter(is_available=True).select_related('farmer').prefetch_related('reviews__customer')
         category = self.request.query_params.get('category')
         farmer_id = self.request.query_params.get('farmer')
+        search = self.request.query_params.get('search', '').strip()
+        sort = self.request.query_params.get('sort', 'newest')
         if category is not None:
             if category not in CATEGORY_CHOICES:
                 raise ValidationError({'category': ['Invalid category.']})
@@ -44,7 +47,26 @@ class ProductListCreateView(generics.ListCreateAPIView):
             if farmer_pk < 1:
                 raise ValidationError({'farmer': ['Farmer id must be a positive integer.']})
             qs = qs.filter(farmer_id=farmer_pk)
-        return qs.order_by('-created_at')
+        if search:
+            qs = qs.filter(
+                Q(name__icontains=search)
+                | Q(description__icontains=search)
+                | Q(farmer__username__icontains=search)
+                | Q(farmer__first_name__icontains=search)
+                | Q(farmer__last_name__icontains=search)
+            )
+        qs = qs.annotate(avg_rating=Avg('reviews__rating'))
+        sort_options = {
+            'newest': '-created_at',
+            'price_asc': 'price_per_unit',
+            'price_desc': '-price_per_unit',
+            'rating': '-avg_rating',
+        }
+        if sort not in sort_options:
+            raise ValidationError({
+                'sort': ['Invalid sort. Choose newest, price_asc, price_desc, or rating.']
+            })
+        return qs.order_by(sort_options[sort], '-created_at')
 
     def perform_create(self, serializer):
         serializer.save(farmer=self.request.user)

@@ -120,6 +120,8 @@ All API routes use the `/api/` prefix. Authentication uses JWT access tokens.
 | Django admin | `/admin/` |
 
 Product listing supports optional `category` and `farmer` query parameters. Authenticated requests should send `Authorization: Bearer <access-token>`.
+Product listing also supports `search` and `sort` query parameters. Supported sort values are `newest`, `price_asc`, `price_desc`, and `rating`.
+Customers can cancel orders while they are `pending` or `confirmed`; cancellation automatically restores the reserved product stock. Farmers can update fulfillment statuses in valid sequence.
 
 ## Tests and Quality Checks
 
