@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { X, Send, Minimize2, Sparkles } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -81,6 +81,7 @@ export default function FarmGateAI({ showBackToTop }) {
   const [welcomed, setWelcomed] = useState(false);
   const messagesEndRef = useRef(null);
   const inputRef = useRef(null);
+  const location = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
   const cartCtx = useCart();
@@ -256,7 +257,7 @@ export default function FarmGateAI({ showBackToTop }) {
 
       <button
         type="button"
-        className={`fgai-fab ${open ? 'fgai-fab-hidden' : ''} ${showBackToTop ? 'fgai-fab-stacked' : ''}`}
+        className={`fgai-fab ${open ? 'fgai-fab-hidden' : ''} ${showBackToTop ? 'fgai-fab-stacked' : ''} ${location.pathname.startsWith('/products/') ? 'fgai-fab-product-page' : ''}`}
         onClick={() => setOpen(true)}
         aria-label="Open farm2door AI assistant"
         title="farm2door AI"

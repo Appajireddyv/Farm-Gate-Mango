@@ -104,16 +104,16 @@ export function OrderDetail() {
             <div className="card" style={{ marginBottom: '1.5rem' }}>
               <div className="card-body">
                 <h3 style={{ marginBottom: '1.5rem', fontWeight: 700 }}>Order Status</h3>
-                <div style={{ display: 'flex', justifyContent: 'space-between', position: 'relative' }}>
-                  <div style={{ position: 'absolute', top: '14px', left: '10%', right: '10%', height: '3px', background: '#e5e7eb', zIndex: 0 }}>
+                <div className="order-progress" style={{ display: 'flex', justifyContent: 'space-between', position: 'relative' }}>
+                  <div className="order-progress-line" style={{ position: 'absolute', top: '14px', left: '10%', right: '10%', height: '3px', background: '#e5e7eb', zIndex: 0 }}>
                     <div style={{ width: `${(stepIdx / (STATUS_STEPS.length - 1)) * 100}%`, height: '100%', background: '#2d6a4f', transition: 'width 0.5s' }} />
                   </div>
                   {STATUS_STEPS.map((step, i) => (
-                    <div key={step} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', zIndex: 1 }}>
+                    <div key={step} className="order-progress-step" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.5rem', zIndex: 1 }}>
                       <div style={{ width: 28, height: 28, borderRadius: '50%', background: i <= stepIdx ? '#2d6a4f' : '#e5e7eb', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '0.75rem', fontWeight: 700, transition: 'background 0.3s' }}>
                         {i < stepIdx ? '✓' : i + 1}
                       </div>
-                      <div style={{ fontSize: '0.72rem', textAlign: 'center', fontWeight: i === stepIdx ? 700 : 400, color: i <= stepIdx ? '#2d6a4f' : '#9ca3af', textTransform: 'capitalize' }}>{step}</div>
+                      <div className="order-progress-label" style={{ fontSize: '0.72rem', textAlign: 'center', fontWeight: i === stepIdx ? 700 : 400, color: i <= stepIdx ? '#2d6a4f' : '#9ca3af', textTransform: 'capitalize' }}>{step}</div>
                     </div>
                   ))}
                 </div>

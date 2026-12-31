@@ -63,7 +63,7 @@ export default function FarmerDashboard() {
       </div>
 
       {/* Tabs */}
-      <div className="tabs">
+      <div className="tabs farmer-dashboard-tabs">
         <button className={`tab ${activeTab === 'orders' ? 'active' : ''}`} onClick={() => setActiveTab('orders')}>
           📦 Orders {pendingOrders > 0 && <span className="cart-badge">{pendingOrders}</span>}
         </button>
@@ -74,7 +74,7 @@ export default function FarmerDashboard() {
       {activeTab === 'orders' && (
         orders.length === 0
           ? <div className="empty-state"><div className="empty-state-icon">📦</div><p>No orders yet. Share your store link!</p></div>
-          : <div style={{ overflowX: 'auto' }}>
+          : <div className="farmer-orders-table" style={{ overflowX: 'auto' }}>
               <table className="table">
                 <thead><tr>
                   <th>Order #</th><th>Customer</th><th>Items</th><th>Amount</th><th>Payment</th><th>Status</th><th>Update</th><th>Date</th>

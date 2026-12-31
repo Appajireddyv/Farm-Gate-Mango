@@ -109,18 +109,18 @@ export default function Cart() {
             const imageUrl = resolveMediaUrl(product.image);
             return (
             <div key={product.id} className="card">
-              <div className="card-body" style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+              <div className="card-body cart-item-row">
                 <div className="cart-item-img">
                   {imageUrl
                     ? <img src={imageUrl} alt={product.name} loading="lazy" />
                     : <span>🥭</span>
                   }
                 </div>
-                <div style={{ flex: 1 }}>
-                  <div style={{ fontWeight: 700, fontSize: '1.05rem' }}>{product.name}</div>
+                <div className="cart-item-content">
+                  <div className="cart-item-name">{product.name}</div>
                   <div style={{ color: '#6b7280', fontSize: '0.85rem' }}>{product.farmer_name} · ₹{product.price_per_unit}/{product.unit}</div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', marginTop: '0.6rem' }}>
-                    <div style={{ display: 'flex', alignItems: 'center', border: '1px solid #e5e7eb', borderRadius: '50px' }}>
+                  <div className="cart-item-controls">
+                    <div className="cart-item-quantity">
                       <button onClick={() => updateQty(product.id, qty - 1)} style={{ padding: '0.3rem 0.7rem', border: 'none', background: 'none', cursor: 'pointer' }}><Minus size={14} /></button>
                       <span style={{ padding: '0 0.6rem', fontWeight: 700 }}>{qty}</span>
                       <button onClick={() => updateQty(product.id, qty + 1)} style={{ padding: '0.3rem 0.7rem', border: 'none', background: 'none', cursor: 'pointer' }}><Plus size={14} /></button>
@@ -128,7 +128,7 @@ export default function Cart() {
                     <span style={{ fontWeight: 700, color: '#2d6a4f' }}>₹{(qty * parseFloat(product.price_per_unit)).toFixed(0)}</span>
                   </div>
                 </div>
-                <button onClick={() => removeFromCart(product.id)} className="btn btn-danger btn-sm"><Trash2 size={14} /></button>
+                <button type="button" onClick={() => removeFromCart(product.id)} className="btn btn-danger btn-sm cart-item-remove" aria-label={`Remove ${product.name} from cart`}><Trash2 size={14} /></button>
               </div>
             </div>
             );
@@ -163,8 +163,8 @@ export default function Cart() {
 
       {/* Checkout modal */}
       {showCheckout && (
-        <div style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 200, padding: '1rem' }}>
-          <div style={{ background: 'white', borderRadius: '20px', padding: '2rem', width: '100%', maxWidth: '480px', maxHeight: '90vh', overflowY: 'auto' }}>
+        <div className="checkout-overlay">
+          <div className="checkout-modal">
             <h3 className="display-font" style={{ fontSize: '1.5rem', marginBottom: '1.5rem' }}>Complete Your Order</h3>
             <form onSubmit={handleOrder}>
               <div className="form-group">
@@ -212,7 +212,7 @@ export default function Cart() {
                   <span className="checkout-note">Estimated delivery: within {currentDelivery.estimated_delivery_days} day(s).</span>
                 )}
               </div>
-              <div style={{ display: 'flex', gap: '1rem' }}>
+              <div className="checkout-actions">
                 <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowCheckout(false)}>Back</button>
                 <button className="btn btn-primary" style={{ flex: 2 }} disabled={placing || !currentDelivery?.available}>{placing ? 'Placing...' : '🎉 Place Order'}</button>
               </div>

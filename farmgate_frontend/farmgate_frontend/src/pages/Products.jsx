@@ -83,13 +83,13 @@ export default function Products() {
       <p className="page-subtitle">Fresh fruit and farmer-made mango pickles · Direct from farms</p>
 
       {/* Filters */}
-      <div style={{ display: 'flex', gap: '1rem', marginBottom: '2rem', flexWrap: 'wrap' }}>
+      <div className="catalog-filters">
         <div style={{ position: 'relative', flex: '1', minWidth: '200px' }}>
           <Search size={16} style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: '#9ca3af' }} />
-          <input className="form-control" style={{ paddingLeft: '2.2rem' }} placeholder="Search mangoes or farmers..." value={search} onChange={e => changeSearch(e.target.value)} />
+          <input className="form-control catalog-search-input" style={{ paddingLeft: '2.2rem' }} placeholder="Search mangoes or farmers..." value={search} onChange={e => changeSearch(e.target.value)} />
         </div>
         <select
-          className="form-select"
+          className="form-select catalog-sort"
           value={sort}
           onChange={e => changeSort(e.target.value)}
           aria-label="Sort mangoes"
@@ -100,7 +100,7 @@ export default function Products() {
           <option value="price_desc">Price: high to low</option>
           <option value="rating">Highest rated</option>
         </select>
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }} aria-label="Filter by product type">
+        <div className="catalog-type-filters" aria-label="Filter by product type">
             {[
               { value: '', label: 'All products' },
               { value: 'fresh_mango', label: 'Fresh mangoes' },
@@ -109,6 +109,7 @@ export default function Products() {
               <button
                 key={type.value}
                 type="button"
+                className="catalog-filter-chip"
                 onClick={() => changeProductType(type.value)}
                 aria-pressed={productType === type.value}
                 style={{
@@ -128,9 +129,9 @@ export default function Products() {
             ))}
         </div>
         {productType !== 'mango_pickle' && (
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+        <div className="catalog-variety-filters">
           {categories.map(c => (
-            <button key={c.value} type="button" onClick={() => changeCategory(c.value)}
+            <button key={c.value} type="button" className="catalog-filter-chip" onClick={() => changeCategory(c.value)}
               style={{ padding: '0.5rem 1rem', borderRadius: '50px', border: '2px solid', fontSize: '0.85rem', cursor: 'pointer', fontWeight: 600, transition: 'all 0.2s',
                 background: category === c.value ? '#2d6a4f' : 'white', borderColor: category === c.value ? '#2d6a4f' : '#e5e7eb',
                 color: category === c.value ? 'white' : '#374151' }}>

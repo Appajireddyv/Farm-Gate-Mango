@@ -206,8 +206,8 @@ export function Register() {
       : 'Creating your account...';
 
   return (
-    <div className="auth-page" style={{ padding: '2rem', alignItems: 'flex-start', paddingTop: '3rem' }}>
-      <div className="auth-card" style={{ maxWidth: 560 }}>
+    <div className="auth-page auth-register-page">
+      <div className="auth-card auth-register-card">
         <AuthLoading active={isAuthLoading} message={loadingMessage} />
         <div style={{ textAlign: 'center', marginBottom: '1.5rem' }}>
           <div style={{ fontSize: '2rem', marginBottom: '0.4rem' }}>🌱</div>
