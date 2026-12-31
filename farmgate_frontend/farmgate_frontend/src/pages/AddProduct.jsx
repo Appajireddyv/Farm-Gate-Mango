@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { productsAPI } from '../api';
+import { productsAPI, resolveMediaUrl } from '../api';
+import { ImagePlus, RotateCcw, Upload } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export default function AddProduct() {
@@ -9,27 +10,60 @@ export default function AddProduct() {
   const navigate = useNavigate();
   const [form, setForm] = useState({ name: '', category: 'alphonso', description: '', price_per_unit: '', unit: 'kg', stock: '', min_order_qty: 1, is_organic: false, harvest_date: '', is_available: true });
   const [loading, setLoading] = useState(false);
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState('');
+  const [originalImage, setOriginalImage] = useState('');
 
   useEffect(() => {
     if (isEdit) {
       productsAPI.detail(id).then(res => {
         const p = res.data;
         setForm({ name: p.name, category: p.category, description: p.description, price_per_unit: p.price_per_unit, unit: p.unit, stock: p.stock, min_order_qty: p.min_order_qty, is_organic: p.is_organic, harvest_date: p.harvest_date || '', is_available: p.is_available });
+        const currentImage = resolveMediaUrl(p.image) || '';
+        setOriginalImage(currentImage);
+        setImagePreview(currentImage);
       });
     }
-  }, [id]);
+  }, [id, isEdit]);
 
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value });
+
+  const selectImage = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast.error('Choose an image file');
+      e.target.value = '';
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('Image must be 5 MB or smaller');
+      e.target.value = '';
+      return;
+    }
+    setImageFile(file);
+    const reader = new FileReader();
+    reader.onload = () => setImagePreview(String(reader.result));
+    reader.readAsDataURL(file);
+  };
+
+  const undoImageChange = () => {
+    setImageFile(null);
+    setImagePreview(originalImage);
+  };
 
   const handle = async (e) => {
     e.preventDefault();
     setLoading(true);
     try {
+      const data = new FormData();
+      Object.entries(form).forEach(([key, value]) => data.append(key, value));
+      if (imageFile) data.append('image', imageFile);
       if (isEdit) {
-        await productsAPI.update(id, form);
+        await productsAPI.update(id, data);
         toast.success('Product updated!');
       } else {
-        await productsAPI.create(form);
+        await productsAPI.create(data);
         toast.success('Product listed! 🥭');
       }
       navigate('/farmer/dashboard');
@@ -81,6 +115,36 @@ export default function AddProduct() {
             <div className="form-group">
               <label className="form-label">Description *</label>
               <textarea className="form-control" rows={4} value={form.description} onChange={set('description')} placeholder="Describe your mangoes — origin, taste, quality..." required />
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="product-image">Product Image</label>
+              <input
+                id="product-image"
+                type="file"
+                accept="image/*"
+                onChange={selectImage}
+                hidden
+              />
+              {imagePreview ? (
+                <div className="product-image-upload-preview">
+                  <img src={imagePreview} alt="Product preview" />
+                  <div className="product-image-upload-actions">
+                    <label className="btn btn-secondary btn-sm" htmlFor="product-image">
+                      <Upload size={15} /> Change image
+                    </label>
+                    {imageFile && <button type="button" className="btn btn-secondary btn-sm" onClick={undoImageChange}>
+                      <RotateCcw size={15} /> Undo change
+                    </button>}
+                  </div>
+                </div>
+              ) : (
+                <label className="product-image-upload" htmlFor="product-image">
+                  <ImagePlus size={30} />
+                  <strong>Add a product photo</strong>
+                  <span>Choose an image up to 5 MB</span>
+                  <span className="btn btn-secondary btn-sm"><Upload size={15} /> Choose image</span>
+                </label>
+              )}
             </div>
             <div className="form-group">
               <label className="form-label">Harvest Date</label>

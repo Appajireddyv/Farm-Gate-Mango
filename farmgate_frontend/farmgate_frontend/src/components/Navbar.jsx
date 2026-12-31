@@ -2,14 +2,19 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
-import { ShoppingCart, User, LogOut, Package, LayoutDashboard, Menu, X } from 'lucide-react';
+import { ShoppingCart, User, LogOut, Plus, LayoutDashboard, Menu, X } from 'lucide-react';
 import logo from '../assets/logo.jpeg';
+import { resolveMediaUrl } from '../api';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
   const { itemCount } = useCart();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const initials = user
+    ? `${user.first_name?.[0] || ''}${user.last_name?.[0] || user.username?.[0] || ''}`.toUpperCase()
+    : '';
+  const profilePic = resolveMediaUrl(user?.profile_pic);
 
   const handleLogout = () => { logout(); navigate('/', { replace: true }); };
   const toggleMenu = () => setMenuOpen(open => !open);
@@ -39,15 +44,31 @@ export default function Navbar() {
                 {itemCount > 0 && <span className="cart-badge">{itemCount}</span>}
               </Link>
               <Link to="/orders" onClick={() => setMenuOpen(false)}>My Orders</Link>
-              <Link to="/profile" onClick={() => setMenuOpen(false)}><User size={18} /></Link>
+              <Link to="/profile" className="navbar-profile-link" onClick={() => setMenuOpen(false)} title="Open profile">
+                <span className="navbar-avatar">
+                  {profilePic
+                    ? <img src={profilePic} alt="Profile" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
+                    : initials || <User size={16} />}
+                </span>
+              </Link>
               <button onClick={() => { setMenuOpen(false); handleLogout(); }} className="btn btn-sm btn-secondary"><LogOut size={14} /> Logout</button>
             </>}
           </>
         )}
         {user && user.role === 'farmer' && <>
-          <Link to="/farmer/dashboard" onClick={() => setMenuOpen(false)}><LayoutDashboard size={18} /></Link>
-          <Link to="/farmer/products" onClick={() => setMenuOpen(false)}><Package size={18} /></Link>
-          <Link to="/profile" onClick={() => setMenuOpen(false)}><User size={18} /></Link>
+          <Link to="/farmer/dashboard" onClick={() => setMenuOpen(false)}>
+            <LayoutDashboard size={18} /> Dashboard
+          </Link>
+          <Link to="/farmer/products/add" onClick={() => setMenuOpen(false)}>
+            <Plus size={18} /> Add Product
+          </Link>
+          <Link to="/profile" className="navbar-profile-link" onClick={() => setMenuOpen(false)} title="Open profile">
+            <span className="navbar-avatar">
+              {profilePic
+                ? <img src={profilePic} alt="Profile" style={{ width: '100%', height: '100%', borderRadius: '50%', objectFit: 'cover' }} />
+                : initials || <User size={16} />}
+            </span>
+          </Link>
           <button onClick={() => { setMenuOpen(false); handleLogout(); }} className="btn btn-sm btn-secondary"><LogOut size={14} /> Logout</button>
         </>}
       </div>

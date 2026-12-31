@@ -1,6 +1,8 @@
 from django.conf import settings
 from django.core import mail
 from django.test import SimpleTestCase, TestCase, override_settings
+from rest_framework.test import APITestCase
+from .models import User
 
 from .otp_utils import send_otp_sms
 
@@ -41,3 +43,38 @@ class OTPUtilsTests(TestCase):
         response = send_otp_sms('9876543210', '123456', email='farmer@example.com')
 
         self.assertEqual(response, {'debug_otp': '123456'})
+
+
+class ProfileUpdateTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='profile-user',
+            email='old@example.com',
+            password='test-password',
+            first_name='Profile',
+        )
+
+    def test_profile_owner_can_update_editable_details(self):
+        self.client.force_authenticate(user=self.user)
+        response = self.client.patch('/api/auth/profile/', {
+            'first_name': 'Updated',
+            'email': 'updated@example.com',
+            'phone': '9876543210',
+            'district': 'Krishna',
+        }, format='json')
+
+        self.assertEqual(response.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.first_name, 'Updated')
+        self.assertEqual(self.user.email, 'updated@example.com')
+        self.assertEqual(self.user.phone, '9876543210')
+        self.assertEqual(self.user.district, 'Krishna')
+
+    def test_profile_email_must_be_unique(self):
+        User.objects.create_user(username='other-user', email='used@example.com')
+        self.client.force_authenticate(user=self.user)
+        response = self.client.patch('/api/auth/profile/', {
+            'email': 'used@example.com',
+        }, format='json')
+
+        self.assertEqual(response.status_code, 400)

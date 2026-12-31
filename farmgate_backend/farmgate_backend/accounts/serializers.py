@@ -133,7 +133,13 @@ class UserSerializer(StrictModelSerializer):
             'id', 'username', 'email', 'first_name', 'last_name', 'role', 'phone',
             'village', 'district', 'state', 'bio', 'profile_pic', 'is_verified', 'created_at',
         ]
-        read_only_fields = ['id', 'created_at', 'is_verified', 'role', 'username', 'email']
+        read_only_fields = ['id', 'created_at', 'is_verified', 'role', 'username']
 
     def validate(self, attrs):
-        return strip_string_fields(attrs)
+        attrs = strip_string_fields(attrs)
+        if attrs.get('email'):
+            email = attrs['email'].strip().lower()
+            if User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists():
+                raise serializers.ValidationError({'email': ['This email is already in use.']})
+            attrs['email'] = email
+        return attrs

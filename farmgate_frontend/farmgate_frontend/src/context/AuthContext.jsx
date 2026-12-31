@@ -72,8 +72,10 @@ export function AuthProvider({ children }) {
     clearAuthSession();
   };
 
+  const updateUser = (updatedUser) => setUser(updatedUser);
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, register, sendFarmerOTP, verifyFarmerOTP, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, loginWithGoogle, register, sendFarmerOTP, verifyFarmerOTP, logout, updateUser }}>
       {children}
     </AuthContext.Provider>
   );
