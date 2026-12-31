@@ -24,7 +24,7 @@ const FARMING_KB = [
   },
   {
     keys: ['organic', 'fertiliz', 'manure', 'compost', 'nutrient'],
-    answer: 'For organic mangoes: use well-decomposed cow dung compost (10–15 kg per tree yearly), neem cake, and bone meal before flowering. Mulch around the base to retain moisture. FarmGate organic listings are verified by farmer declarations.',
+    answer: 'For organic mangoes: use well-decomposed cow dung compost (10–15 kg per tree yearly), neem cake, and bone meal before flowering. Mulch around the base to retain moisture. Organic labels on listings are farmer-provided and are not third-party certification.',
   },
   {
     keys: ['prun', 'trim', 'branch'],
@@ -39,19 +39,19 @@ const FARMING_KB = [
 const FAQ_KB = [
   {
     keys: ['deliver', 'shipping', 'ship', 'courier', 'how long', 'when will'],
-    answer: 'FarmGate delivers farm-fresh mangoes across India. Orders are packed within 24–48 hours of confirmation and typically arrive in 2–5 business days depending on your location. You\'ll get tracking updates once shipped.',
+    answer: 'Delivery coverage is not configured yet. Please contact the farmer from their store page to confirm whether they can deliver to your PIN code and ask about timing and any delivery charge.',
   },
   {
     keys: ['payment', 'pay', 'cod', 'cash', 'upi', 'card'],
-    answer: 'We accept UPI, cards, and net banking at checkout. Payment status shows on your order page. Farmers receive payouts after successful delivery confirmation.',
+    answer: 'Cash on Delivery is currently the available payment option. Digital payments are not enabled yet.',
   },
   {
     keys: ['return', 'refund', 'replace', 'damaged', 'spoiled', 'quality'],
-    answer: 'Received damaged or spoiled mangoes? Report within 24 hours of delivery with photos via your order page. We arrange replacements or refunds for verified quality issues — freshness is our promise.',
+    answer: 'If an order arrives damaged or has a quality issue, contact the farmer promptly and share clear photos. A formal return or refund workflow is not available in the app yet.',
   },
   {
     keys: ['organic', 'certified', 'pesticide'],
-    answer: 'Organic listings on FarmGate are marked with a green badge. Farmers declare organic practices; we encourage farm visits and transparent harvest dates on each product page.',
+    answer: 'Organic labels on listings are farmer-provided and are not third-party certification. Check the harvest details and contact the farmer if you need more information.',
   },
   {
     keys: ['minimum', 'min order', 'bulk', 'wholesale'],
@@ -59,7 +59,7 @@ const FAQ_KB = [
   },
   {
     keys: ['contact', 'support', 'help', 'customer'],
-    answer: 'Need human support? Visit your Profile page or email support@farmgate.in. farm2door AI can handle shopping, orders, and farming tips instantly!',
+    answer: 'Need help? Contact Farm 2 Door at support@farm2door.in. The app can help you browse products, check order status, and find farming tips.',
   },
   {
     keys: ['farmer', 'sell', 'list', 'register farmer'],

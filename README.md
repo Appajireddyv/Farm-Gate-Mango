@@ -116,16 +116,19 @@ All API routes use the `/api/` prefix. Authentication uses JWT access tokens.
 
 | Area | Routes |
 | --- | --- |
-| Authentication | `/api/auth/register/`, `/api/auth/login/`, `/api/auth/google/`, `/api/auth/profile/`, `/api/auth/farmers/` |
+| Authentication | `/api/auth/register/`, `/api/auth/login/`, `/api/auth/google/`, `/api/auth/profile/`, `/api/auth/farmers/`, `/api/auth/farmers/<id>/` |
 | Farmer registration | `/api/auth/farmer/send-otp/`, `/api/auth/farmer/verify-otp/` |
-| Products | `/api/products/`, `/api/products/<id>/`, `/api/products/my/`, `/api/products/<id>/review/` |
+| Products | `/api/products/`, `/api/products/<id>/`, `/api/products/my/`, `/api/products/<id>/review/`, `/api/products/<id>/restock-alert/` |
 | Orders | `/api/orders/place/`, `/api/orders/my/`, `/api/orders/farmer/`, `/api/orders/<id>/` |
 | Django admin | `/admin/` |
 
 Product listing supports optional `category` and `farmer` query parameters. Browser clients authenticate with HttpOnly cookies and send the CSRF token on state-changing requests.
+The public farmer directory is paginated (12 results by default, maximum 48); each public farmer store is available at `/api/auth/farmers/<id>/` without exposing email or phone.
 Product listing also supports `search` and `sort` query parameters. Supported sort values are `newest`, `price_asc`, `price_desc`, and `rating`.
 The product catalog is paginated at 24 results per page (maximum 48 with `page_size`) and returns `count`, `next`, `previous`, and `results`; list results omit review bodies to keep responses small.
 Customers can cancel orders while they are `pending` or `confirmed`; cancellation automatically restores the reserved product stock. Farmers can update fulfillment statuses in valid sequence.
+Checkout currently supports Cash on Delivery only. Delivery PIN codes are collected but serviceability and delivery fees are not configured, so customers should confirm those details with the farmer. Digital payment options and the previously advertised first-order offer are not enabled.
+Product pages support additional gallery photos and optional review photos. Reviews require a delivered order; verified-purchase labels reflect that check. Restock email alerts require a customer email address and configured backend email delivery (`EMAIL_HOST`).
 
 ## Tests and Quality Checks
 

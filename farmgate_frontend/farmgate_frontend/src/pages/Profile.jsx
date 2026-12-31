@@ -144,7 +144,9 @@ export default function Profile() {
         <div className="profile-hero">
           <div className="profile-cover">
             <span className={`profile-role-pill ${user.role}`}>
-              {user.role === 'farmer' ? 'Verified Farmer' : 'Customer'}
+              {user.role === 'farmer'
+                ? (user.is_verified ? 'Phone-verified Farmer' : 'Farmer')
+                : 'Customer'}
             </span>
           </div>
           <div className="profile-identity">

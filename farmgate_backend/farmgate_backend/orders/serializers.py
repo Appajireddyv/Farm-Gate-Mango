@@ -3,7 +3,7 @@ from .models import Order, OrderItem
 from products.models import Product
 from farmgate_backend.serializers_base import StrictSerializer, strip_string_fields
 
-PAYMENT_METHODS = ('cod', 'upi', 'card')
+PAYMENT_METHODS = ('cod',)
 ORDER_STATUSES = [choice[0] for choice in Order.STATUS_CHOICES]
 PAYMENT_STATUSES = [choice[0] for choice in Order.PAYMENT_STATUS]
 

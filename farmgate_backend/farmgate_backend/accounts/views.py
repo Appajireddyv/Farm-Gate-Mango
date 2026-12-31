@@ -1,4 +1,5 @@
 from rest_framework import generics, permissions, status
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -308,7 +309,22 @@ class ProfileView(generics.RetrieveUpdateAPIView):
         return self.request.user
 
 
+class FarmerDirectoryPagination(PageNumberPagination):
+    page_size = 12
+    page_size_query_param = 'page_size'
+    max_page_size = 48
+
+
 class FarmerListView(generics.ListAPIView):
+    serializer_class = PublicFarmerSerializer
+    permission_classes = [permissions.AllowAny]
+    pagination_class = FarmerDirectoryPagination
+
+    def get_queryset(self):
+        return User.objects.filter(role='farmer').order_by('-created_at', 'id')
+
+
+class FarmerDetailView(generics.RetrieveAPIView):
     serializer_class = PublicFarmerSerializer
     permission_classes = [permissions.AllowAny]
     queryset = User.objects.filter(role='farmer')

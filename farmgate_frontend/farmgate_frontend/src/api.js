@@ -93,6 +93,7 @@ export const authAPI = {
   getProfile: () => API.get('/auth/profile/'),
   updateProfile: (data) => API.patch('/auth/profile/', data),
   getFarmers: () => API.get('/auth/farmers/'),
+  getFarmer: (id) => API.get(`/auth/farmers/${id}/`),
 };
 
 export const productsAPI = {
@@ -103,6 +104,9 @@ export const productsAPI = {
   delete: (id) => API.delete(`/products/${id}/`),
   myProducts: () => API.get('/products/my/'),
   addReview: (id, data) => API.post(`/products/${id}/review/`, data),
+  getRestockAlert: (id) => API.get(`/products/${id}/restock-alert/`),
+  createRestockAlert: (id) => API.post(`/products/${id}/restock-alert/`),
+  removeRestockAlert: (id) => API.delete(`/products/${id}/restock-alert/`),
 };
 
 export const ordersAPI = {

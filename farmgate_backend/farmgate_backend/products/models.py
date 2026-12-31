@@ -30,12 +30,31 @@ class Product(models.Model):
     def __str__(self):
         return f"{self.name} by {self.farmer.username}"
 
+
+class ProductImage(models.Model):
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='gallery_images')
+    image = models.ImageField(upload_to='products/gallery/')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
 class ProductReview(models.Model):
     product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='reviews')
     customer = models.ForeignKey(User, on_delete=models.CASCADE)
     rating = models.PositiveSmallIntegerField(choices=[(i, i) for i in range(1, 6)])
     comment = models.TextField()
+    photo = models.ImageField(upload_to='reviews/', blank=True, null=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         unique_together = ['product', 'customer']
+
+
+class RestockAlert(models.Model):
+    product = models.ForeignKey(Product, on_delete=models.CASCADE, related_name='restock_alerts')
+    customer = models.ForeignKey(User, on_delete=models.CASCADE, related_name='restock_alerts')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=['product', 'customer'], name='unique_product_customer_restock_alert'),
+        ]

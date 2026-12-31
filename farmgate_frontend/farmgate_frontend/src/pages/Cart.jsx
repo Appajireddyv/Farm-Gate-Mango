@@ -110,7 +110,7 @@ export default function Cart() {
             ))}
             <hr className="divider" />
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem', fontSize: '0.9rem', color: '#6b7280' }}>
-              <span>Delivery</span><span style={{ color: '#16a34a', fontWeight: 600 }}>FREE</span>
+              <span>Delivery</span><span style={{ color: '#6b7280', fontWeight: 600 }}>Confirm with farmer</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, fontSize: '1.2rem', marginBottom: '1.5rem' }}>
               <span>Total</span><span style={{ color: '#2d6a4f' }}>₹{total.toFixed(0)}</span>
@@ -136,28 +136,20 @@ export default function Cart() {
               </div>
               <div className="form-group">
                 <label className="form-label">Pincode</label>
-                <input className="form-control" value={form.delivery_pincode} onChange={e => setForm({...form, delivery_pincode: e.target.value})} placeholder="600001" required maxLength={6} />
+                <input className="form-control" inputMode="numeric" pattern="[0-9]{6}" value={form.delivery_pincode} onChange={e => setForm({...form, delivery_pincode: e.target.value.replace(/\D/g, '').slice(0, 6)})} placeholder="600001" required maxLength={6} />
+                <small className="checkout-note">Delivery coverage is not configured yet. Confirm serviceability and any delivery charge with the farmer.</small>
               </div>
               <div className="form-group">
-                <label className="form-label">Payment Method</label>
-                <div style={{ display: 'flex', gap: '0.7rem' }}>
-                  {[['cod', '💵 Cash on Delivery'], ['upi', '📱 UPI'], ['card', '💳 Card']].map(([val, label]) => (
-                    <label key={val} style={{ flex: 1, cursor: 'pointer' }}>
-                      <input type="radio" value={val} checked={form.payment_method === val} onChange={() => setForm({...form, payment_method: val})} style={{ display: 'none' }} />
-                      <div style={{ padding: '0.6rem', textAlign: 'center', borderRadius: '10px', border: `2px solid`, borderColor: form.payment_method === val ? '#2d6a4f' : '#e5e7eb', background: form.payment_method === val ? '#f0fdf4' : 'white', fontWeight: 600, fontSize: '0.82rem', transition: 'all 0.2s' }}>
-                        {label}
-                      </div>
-                    </label>
-                  ))}
-                </div>
-                {form.payment_method !== 'cod' && <p style={{ fontSize: '0.82rem', color: '#6b7280', marginTop: '0.5rem' }}>💡 {form.payment_method === 'upi' ? 'UPI payment link will be shared by farmer.' : 'Card payment gateway integration available.'}</p>}
+                <label className="form-label">Payment method</label>
+                <div className="checkout-payment-option"><span aria-hidden="true">💵</span><strong>Cash on Delivery</strong><span>Currently available</span></div>
               </div>
               <div className="form-group">
                 <label className="form-label">Notes (optional)</label>
                 <input className="form-control" value={form.notes} onChange={e => setForm({...form, notes: e.target.value})} placeholder="Delivery instructions..." />
               </div>
               <div style={{ background: '#f0fdf4', padding: '1rem', borderRadius: '10px', marginBottom: '1.5rem', fontSize: '0.9rem' }}>
-                <strong>Order Total: ₹{total.toFixed(0)}</strong> · Free delivery
+                <strong>Product total: ₹{total.toFixed(0)}</strong>
+                <span className="checkout-note">Delivery charges, if any, must be confirmed with the farmer.</span>
               </div>
               <div style={{ display: 'flex', gap: '1rem' }}>
                 <button type="button" className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setShowCheckout(false)}>Back</button>

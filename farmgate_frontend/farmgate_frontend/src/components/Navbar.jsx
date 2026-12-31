@@ -2,14 +2,16 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
-import { ShoppingCart, User, LogOut, Plus, LayoutDashboard, Menu, X } from 'lucide-react';
+import { Heart, ShoppingCart, User, LogOut, Plus, LayoutDashboard, Menu, X } from 'lucide-react';
 import logo from '../assets/logo.jpeg';
 import { resolveMediaUrl } from '../api';
 import toast from 'react-hot-toast';
+import useWishlist from '../context/useWishlist';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
   const { itemCount } = useCart();
+  const { ids: wishlistIds } = useWishlist();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
   const initials = user
@@ -39,6 +41,12 @@ export default function Navbar() {
       <div className={`nav-links${menuOpen ? ' open' : ''}`}>
         {(!user || user.role === 'customer') && (
           <Link to="/products" onClick={() => setMenuOpen(false)}>Shop</Link>
+        )}
+        {(!user || user.role === 'customer') && (
+          <Link to="/wishlist" className="nav-icon-link" onClick={() => setMenuOpen(false)} aria-label="Saved mangoes">
+            <Heart size={20} />
+            {wishlistIds.length > 0 && <span className="cart-badge">{wishlistIds.length}</span>}
+          </Link>
         )}
         {(!user || user.role === 'customer') && (
           <>

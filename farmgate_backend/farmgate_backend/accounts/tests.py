@@ -148,10 +148,34 @@ class PublicFarmerDirectoryTests(APITestCase):
         response = self.client.get('/api/auth/farmers/')
 
         self.assertEqual(response.status_code, 200)
-        farmer_data = response.data[0]
+        farmer_data = response.data['results'][0]
         self.assertEqual(farmer_data['village'], 'Mango Village')
         self.assertNotIn('email', farmer_data)
         self.assertNotIn('phone', farmer_data)
+
+    def test_public_farmer_detail_does_not_expose_contact_details(self):
+        farmer = User.objects.create_user(
+            username='public-farmer-detail',
+            email='private@example.com',
+            phone='9876543210',
+            role='farmer',
+        )
+
+        response = self.client.get(f'/api/auth/farmers/{farmer.id}/')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['id'], farmer.id)
+        self.assertNotIn('email', response.data)
+        self.assertNotIn('phone', response.data)
+
+    def test_public_farmer_directory_is_paginated(self):
+        User.objects.create_user(username='public-farmer', role='farmer')
+
+        response = self.client.get('/api/auth/farmers/?page_size=1000')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data['count'], 1)
+        self.assertEqual(len(response.data['results']), 1)
 
 
 class ProfileUpdateTests(APITestCase):

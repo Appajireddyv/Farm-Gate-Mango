@@ -4,6 +4,7 @@ import { Toaster } from 'react-hot-toast';
 import { GoogleOAuthProvider } from '@react-oauth/google';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
+import { WishlistProvider } from './context/WishlistProvider';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import Home from './pages/Home';
@@ -15,6 +16,8 @@ import Orders, { OrderDetail } from './pages/Orders';
 import FarmerDashboard from './pages/FarmerDashboard';
 import AddProduct from './pages/AddProduct';
 import Profile from './pages/Profile';
+import FarmerStore from './pages/FarmerStore';
+import Wishlist from './pages/Wishlist';
 import FarmGateAI from './components/FarmGateAI';
 
 function ScrollToTop() {
@@ -49,6 +52,7 @@ export default function App() {
     <GoogleOAuthProvider clientId={googleClientId}>
       <AuthProvider>
         <CartProvider>
+          <WishlistProvider>
           <BrowserRouter>
           <div className="app-layout">
           <Navbar />
@@ -59,6 +63,8 @@ export default function App() {
             <Route path="/" element={<Home />} />
             <Route path="/products" element={<Products />} />
             <Route path="/products/:id" element={<ProductDetail />} />
+            <Route path="/farmers/:id" element={<FarmerStore />} />
+            <Route path="/wishlist" element={<Wishlist />} />
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/cart" element={<ProtectedRoute role="customer"><Cart /></ProtectedRoute>} />
@@ -84,7 +90,8 @@ export default function App() {
           )}
           <FarmGateAI showBackToTop={showBackToTop} />
           </div>
-        </BrowserRouter>
+          </BrowserRouter>
+          </WishlistProvider>
       </CartProvider>
     </AuthProvider>
     </GoogleOAuthProvider>

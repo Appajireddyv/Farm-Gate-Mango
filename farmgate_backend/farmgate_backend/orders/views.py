@@ -5,7 +5,8 @@ from django.db import transaction
 from rest_framework.exceptions import ValidationError
 from .models import Order, OrderItem
 from .serializers import OrderSerializer, OrderCreateSerializer, OrderStatusUpdateSerializer
-from products.models import Product
+from products.models import Product, RestockAlert
+from products.services import send_restock_notifications
 from accounts.models import User
 
 
@@ -167,8 +168,18 @@ class OrderDetailView(generics.RetrieveUpdateAPIView):
                     for item in order_items:
                         if item.product_id:
                             product = Product.objects.select_for_update().get(pk=item.product_id)
+                            was_unavailable = not product.is_available or product.stock == 0
                             product.stock += item.quantity
                             product.save(update_fields=['stock', 'updated_at'])
+                            if (
+                                was_unavailable
+                                and product.is_available
+                                and product.stock > 0
+                                and RestockAlert.objects.filter(product=product).exists()
+                            ):
+                                transaction.on_commit(
+                                    lambda product_id=product.pk: send_restock_notifications(product_id)
+                                )
                     order.status = 'cancelled'
                     order.save(update_fields=['status', 'updated_at'])
                     return Response(OrderSerializer(order).data)

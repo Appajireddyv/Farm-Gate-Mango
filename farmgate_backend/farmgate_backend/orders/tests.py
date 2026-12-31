@@ -1,12 +1,13 @@
-from django.test import TestCase
+from django.core import mail
+from django.test import TestCase, override_settings
 from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory, APITestCase
 
 from accounts.models import User
 from orders.models import Order, OrderItem
-from orders.serializers import OrderSerializer
+from orders.serializers import OrderCreateSerializer, OrderSerializer
 from orders.views import CustomerOrdersView
-from products.models import Product
+from products.models import Product, RestockAlert
 
 
 class OrderSerializationQueryTests(TestCase):
@@ -91,6 +92,31 @@ class OrderStatusTests(APITestCase):
 		self.assertEqual(self.order.status, 'cancelled')
 		self.assertEqual(self.product.stock, 10)
 
+	@override_settings(
+		EMAIL_BACKEND='django.core.mail.backends.locmem.EmailBackend',
+		EMAIL_HOST='smtp.example.com',
+		DEFAULT_FROM_EMAIL='noreply@example.com',
+	)
+	def test_cancellation_restock_notifies_subscribers_after_commit(self):
+		self.customer.email = 'customer@example.com'
+		self.customer.save(update_fields=['email'])
+		self.product.stock = 0
+		self.product.save(update_fields=['stock'])
+		RestockAlert.objects.create(product=self.product, customer=self.customer)
+		self.client.force_authenticate(user=self.customer)
+
+		with self.captureOnCommitCallbacks(execute=True) as callbacks:
+			response = self.client.patch(
+				f'/api/orders/{self.order.id}/',
+				{'status': 'cancelled'},
+				format='json',
+			)
+
+		self.assertEqual(response.status_code, 200)
+		self.assertEqual(len(callbacks), 1)
+		self.assertEqual(len(mail.outbox), 1)
+		self.assertEqual(mail.outbox[0].to, [self.customer.email])
+
 	def test_customer_cannot_change_order_to_fulfillment_status(self):
 		self.client.force_authenticate(user=self.customer)
 		response = self.client.patch(
@@ -114,3 +140,14 @@ class OrderStatusTests(APITestCase):
 		self.assertEqual(response.status_code, 400)
 		self.order.refresh_from_db()
 		self.assertEqual(self.order.status, 'pending')
+
+	def test_order_creation_rejects_unavailable_digital_payments(self):
+		serializer = OrderCreateSerializer(data={
+			'items': [{'product_id': self.product.id, 'quantity': 1}],
+			'delivery_address': 'Test address',
+			'delivery_pincode': '123456',
+			'payment_method': 'upi',
+		})
+
+		self.assertFalse(serializer.is_valid())
+		self.assertIn('payment_method', serializer.errors)

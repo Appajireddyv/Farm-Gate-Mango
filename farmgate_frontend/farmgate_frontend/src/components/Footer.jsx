@@ -53,7 +53,7 @@ export default function Footer() {
               Farm <span className="brand-highlight">2</span> Door
             </FooterLink>
             <p className="footer-tagline">
-              Fresh mangoes straight from Indian farms to your doorstep — no middlemen, honest prices.
+              A marketplace connecting customers with mango farmers. Confirm delivery details with your grower before ordering.
             </p>
             <div className="footer-social">
               <a href="https://instagram.com" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
@@ -129,22 +129,22 @@ export default function Footer() {
           <div className="footer-trust-item">
             <Truck size={22} aria-hidden="true" />
             <div>
-              <strong>Farm-to-door delivery</strong>
-              <span>Direct from growers near you</span>
+              <strong>Direct farmer listings</strong>
+              <span>Confirm delivery with the farmer</span>
             </div>
           </div>
           <div className="footer-trust-item">
             <ShieldCheck size={22} aria-hidden="true" />
             <div>
-              <strong>Secure checkout</strong>
-              <span>UPI, COD &amp; card payments</span>
+              <strong>Cash on delivery</strong>
+              <span>Currently available payment option</span>
             </div>
           </div>
           <div className="footer-trust-item">
             <Leaf size={22} aria-hidden="true" />
             <div>
-              <strong>100% farm fresh</strong>
-              <span>No brokers, no commissions</span>
+              <strong>Farmer-listed harvests</strong>
+              <span>Details shared by each grower</span>
             </div>
           </div>
         </div>

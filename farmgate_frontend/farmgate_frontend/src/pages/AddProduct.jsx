@@ -13,6 +13,13 @@ export default function AddProduct() {
   const [imageFile, setImageFile] = useState(null);
   const [imagePreview, setImagePreview] = useState('');
   const [originalImage, setOriginalImage] = useState('');
+  const [additionalImages, setAdditionalImages] = useState([]);
+  const [additionalImagePreviews, setAdditionalImagePreviews] = useState([]);
+  const [existingGallery, setExistingGallery] = useState([]);
+
+  useEffect(() => () => {
+    additionalImagePreviews.forEach(preview => URL.revokeObjectURL(preview));
+  }, [additionalImagePreviews]);
 
   useEffect(() => {
     if (isEdit) {
@@ -22,6 +29,7 @@ export default function AddProduct() {
         const currentImage = resolveMediaUrl(p.image) || '';
         setOriginalImage(currentImage);
         setImagePreview(currentImage);
+        setExistingGallery(p.gallery || []);
       });
     }
   }, [id, isEdit]);
@@ -52,6 +60,23 @@ export default function AddProduct() {
     setImagePreview(originalImage);
   };
 
+  const selectAdditionalImages = (event) => {
+    const files = Array.from(event.target.files || []);
+    const combinedFiles = [...additionalImages, ...files];
+    if (existingGallery.length + combinedFiles.length > 5) {
+      toast.error(`This product can have up to ${5 - existingGallery.length} more gallery photos`);
+      event.target.value = '';
+      return;
+    }
+    if (combinedFiles.some(file => !file.type.startsWith('image/') || file.size > 5 * 1024 * 1024)) {
+      toast.error('Each additional photo must be an image no larger than 5 MB');
+      event.target.value = '';
+      return;
+    }
+    setAdditionalImages(combinedFiles);
+    setAdditionalImagePreviews(combinedFiles.map(file => URL.createObjectURL(file)));
+  };
+
   const handle = async (e) => {
     e.preventDefault();
     setLoading(true);
@@ -59,6 +84,7 @@ export default function AddProduct() {
       const data = new FormData();
       Object.entries(form).forEach(([key, value]) => data.append(key, value));
       if (imageFile) data.append('image', imageFile);
+      additionalImages.forEach(file => data.append('additional_images', file));
       if (isEdit) {
         await productsAPI.update(id, data);
         toast.success('Product updated!');
@@ -144,6 +170,26 @@ export default function AddProduct() {
                   <span>Choose an image up to 5 MB</span>
                   <span className="btn btn-secondary btn-sm"><Upload size={15} /> Choose image</span>
                 </label>
+              )}
+            </div>
+            <div className="form-group">
+              <label className="form-label" htmlFor="product-gallery">More product photos (optional)</label>
+              <input
+                id="product-gallery"
+                className="form-control"
+                type="file"
+                accept="image/*"
+                multiple
+                disabled={existingGallery.length + additionalImages.length >= 5}
+                onChange={selectAdditionalImages}
+              />
+              <small className="checkout-note">Add up to 5 gallery photos total, no larger than 5 MB each. Existing gallery photos are kept.</small>
+              {(existingGallery.length > 0 || additionalImagePreviews.length > 0) && (
+                <div className="product-upload-gallery">
+                  {[...existingGallery, ...additionalImagePreviews].map((image, index) => (
+                    <img key={`${image}-${index}`} src={image.startsWith('blob:') ? image : resolveMediaUrl(image)} alt={`Product gallery preview ${index + 1}`} />
+                  ))}
+                </div>
               )}
             </div>
             <div className="form-group">
