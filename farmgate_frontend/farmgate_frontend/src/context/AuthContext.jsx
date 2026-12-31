@@ -8,53 +8,36 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   const clearAuthSession = () => {
-    localStorage.removeItem('token');
     setUser(null);
   };
 
   useEffect(() => {
-    const token = localStorage.getItem('token');
-    if (token) {
-      authAPI.getProfile()
-        .then(res => setUser(res.data))
-        .catch(() => localStorage.removeItem('token'))
-        .finally(() => setLoading(false));
-    } else {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    const handleSessionEnd = () => {
-      clearAuthSession();
-    };
-
-    window.addEventListener('beforeunload', handleSessionEnd);
-    window.addEventListener('pagehide', handleSessionEnd);
-
+    const handleSessionEnd = () => clearAuthSession();
+    localStorage.removeItem('token');
+    authAPI.getProfile()
+      .then(res => setUser(res.data))
+      .catch(() => setUser(null))
+      .finally(() => setLoading(false));
+    window.addEventListener('auth:expired', handleSessionEnd);
     return () => {
-      window.removeEventListener('beforeunload', handleSessionEnd);
-      window.removeEventListener('pagehide', handleSessionEnd);
+      window.removeEventListener('auth:expired', handleSessionEnd);
     };
   }, []);
 
   const login = async (username, password) => {
     const res = await authAPI.login({ username, password });
-    localStorage.setItem('token', res.data.access);
     setUser(res.data.user);
     return res.data.user;
   };
 
   const loginWithGoogle = async (credential) => {
     const res = await authAPI.loginWithGoogle(credential);
-    localStorage.setItem('token', res.data.access);
     setUser(res.data.user);
     return res.data.user;
   };
 
   const register = async (data) => {
     const res = await authAPI.register(data);
-    localStorage.setItem('token', res.data.access);
     setUser(res.data.user);
     return res.data.user;
   };
@@ -63,13 +46,16 @@ export function AuthProvider({ children }) {
 
   const verifyFarmerOTP = async (phone, otp) => {
     const res = await authAPI.verifyFarmerOTP({ phone, otp });
-    localStorage.setItem('token', res.data.access);
     setUser(res.data.user);
     return res.data.user;
   };
 
-  const logout = () => {
-    clearAuthSession();
+  const logout = async () => {
+    try {
+      await authAPI.logout();
+    } finally {
+      clearAuthSession();
+    }
   };
 
   const updateUser = (updatedUser) => setUser(updatedUser);

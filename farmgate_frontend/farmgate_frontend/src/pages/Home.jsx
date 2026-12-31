@@ -8,6 +8,14 @@ import { Truck, ShieldCheck, Leaf, IndianRupee, Search, Gift, MapPin } from 'luc
 import { carouselImages } from '../assets/carouselImages';
 
 const HERO_CAROUSEL_IMAGES = carouselImages;
+const MANGO_VARIETIES = [
+  { slug: 'alphonso', name: 'Alphonso', note: 'Rich, sweet, and aromatic', icon: '🥭' },
+  { slug: 'kesar', name: 'Kesar', note: 'Fragrant with a smooth texture', icon: '🍊' },
+  { slug: 'dasheri', name: 'Dasheri', note: 'Juicy and naturally sweet', icon: '🥭' },
+  { slug: 'langra', name: 'Langra', note: 'Distinctive flavor, fiber-light', icon: '🥭' },
+  { slug: 'totapuri', name: 'Totapuri', note: 'Bright, tangy, and versatile', icon: '🍋' },
+  { slug: 'other', name: 'More varieties', note: 'Discover mangoes from local farms', icon: '🌿' },
+];
 
 export default function Home() {
   const { user, loading: authLoading } = useAuth();
@@ -19,19 +27,20 @@ export default function Home() {
   const [carouselIndex, setCarouselIndex] = useState(0);
   const navigate = useNavigate();
 
-  // If the logged in user is a farmer, render the dedicated FarmerHome component
-  if (!authLoading && user && user.role === 'farmer') return <FarmerHome />;
+  useEffect(() => {
+    if (!authLoading && user?.role === 'farmer') return;
+    productsAPI.list({ sort: 'rating', page_size: 24 }).then(res => {
+      setFeatured((res.data.results || []).slice(0, 3));
+    }).catch(() => {});
+  }, [authLoading, user?.role]);
 
   useEffect(() => {
-    productsAPI.list().then(res => setFeatured(res.data.slice(0, 3))).catch(() => {});
-  }, []);
-
-  useEffect(() => {
+    if (!authLoading && user?.role === 'farmer') return;
     const stored = JSON.parse(localStorage.getItem('recentlyViewed') || '[]');
     if (!stored.length) return;
     Promise.all(stored.slice(0, 4).map(id => productsAPI.detail(id).then(res => res.data).catch(() => null)))
       .then(items => setRecentlyViewed(items.filter(Boolean)));
-  }, []);
+  }, [authLoading, user?.role]);
 
   useEffect(() => {
     const interval = window.setInterval(() => {
@@ -39,7 +48,7 @@ export default function Home() {
     }, 3000);
 
     return () => window.clearInterval(interval);
-  }, [HERO_CAROUSEL_IMAGES.length]);
+  }, []);
 
   const handleSearchSubmit = (event) => {
     event.preventDefault();
@@ -55,6 +64,9 @@ export default function Home() {
       setPincodeMessage('Enter a valid 6-digit pincode to check delivery.');
     }
   };
+
+  // Keep the farmer page separate while all Home hooks remain unconditional.
+  if (!authLoading && user?.role === 'farmer') return <FarmerHome />;
 
   return (
     <div>
@@ -101,6 +113,32 @@ export default function Home() {
             Search
           </button>
         </form>
+      </section>
+
+      <section className="section variety-section">
+        <div className="container">
+          <div className="variety-section-heading">
+            <div>
+              <span className="variety-eyebrow">Find your favorite</span>
+              <h2 className="page-title">Explore mango varieties</h2>
+              <p className="page-subtitle" style={{ marginBottom: 0 }}>Choose a variety to see what farmers have in season.</p>
+            </div>
+            <Link to="/products" className="btn btn-secondary btn-sm">All mangoes →</Link>
+          </div>
+          <div className="variety-grid">
+            {MANGO_VARIETIES.map(variety => (
+              <Link
+                key={variety.slug}
+                to={`/products?category=${variety.slug}`}
+                className="variety-card"
+              >
+                <span className="variety-icon" aria-hidden="true">{variety.icon}</span>
+                <strong>{variety.name}</strong>
+                <span>{variety.note}</span>
+              </Link>
+            ))}
+          </div>
+        </div>
       </section>
 
       <section className="section" style={{ background: '#f8fafc' }}>
@@ -166,8 +204,8 @@ export default function Home() {
         <div className="container">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '1.5rem' }}>
             <div>
-              <h2 className="page-title">Featured Mangoes</h2>
-              <p className="page-subtitle" style={{ marginBottom: 0 }}>Handpicked, freshest stock this season</p>
+              <h2 className="page-title">Top-rated Mangoes</h2>
+              <p className="page-subtitle" style={{ marginBottom: 0 }}>Customer favorites from farms across India</p>
             </div>
             <Link to="/products" className="btn btn-secondary btn-sm">View All</Link>
           </div>

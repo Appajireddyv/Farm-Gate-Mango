@@ -23,11 +23,12 @@ class User(AbstractUser):
 
 class RegistrationOTP(models.Model):
     phone = models.CharField(max_length=15, db_index=True)
-    otp = models.CharField(max_length=6)
+    otp = models.CharField(max_length=128)
     registration_data = models.JSONField()
     created_at = models.DateTimeField(auto_now_add=True)
     expires_at = models.DateTimeField()
     is_used = models.BooleanField(default=False)
+    attempts = models.PositiveSmallIntegerField(default=0)
 
     def save(self, *args, **kwargs):
         if not self.expires_at:

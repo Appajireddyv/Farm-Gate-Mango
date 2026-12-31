@@ -143,3 +143,12 @@ class UserSerializer(StrictModelSerializer):
                 raise serializers.ValidationError({'email': ['This email is already in use.']})
             attrs['email'] = email
         return attrs
+
+
+class PublicFarmerSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = User
+        fields = [
+            'id', 'username', 'first_name', 'last_name', 'village', 'district',
+            'state', 'bio', 'profile_pic', 'is_verified',
+        ]

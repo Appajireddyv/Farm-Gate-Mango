@@ -81,3 +81,13 @@ class ProductSerializer(StrictModelSerializer):
                 path = image if image.startswith('/') else f'/{settings.MEDIA_URL.strip("/")}/{image}'
                 data['image'] = f'{settings.MEDIA_BASE_URL}{path}'
         return data
+
+
+class ProductListSerializer(ProductSerializer):
+    class Meta(ProductSerializer.Meta):
+        fields = [field for field in ProductSerializer.Meta.fields if field != 'reviews']
+
+    def get_avg_rating(self, obj):
+        if hasattr(obj, 'avg_rating'):
+            return round(obj.avg_rating, 1) if obj.avg_rating is not None else None
+        return super().get_avg_rating(obj)

@@ -122,7 +122,7 @@ function productActions(products) {
 
 async function fetchProducts() {
   const res = await productsAPI.list();
-  return (res.data || []).filter(p => p.is_available && p.stock > 0);
+  return (res.data.results || []).filter(p => p.is_available && p.stock > 0);
 }
 
 function searchProducts(products, text) {

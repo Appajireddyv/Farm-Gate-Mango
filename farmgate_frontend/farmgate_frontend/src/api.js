@@ -1,8 +1,25 @@
 import axios from 'axios';
 
-const API = axios.create({ baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000/api' });
+const API = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000/api',
+  withCredentials: true,
+});
 
 const mediaBase = (import.meta.env.VITE_API_URL || 'http://localhost:8000/api').replace(/\/api\/?$/, '');
+let csrfToken = '';
+let csrfRequest = null;
+let refreshRequest = null;
+const SAFE_METHODS = new Set(['get', 'head', 'options']);
+const AUTH_FLOW_PATHS = [
+  '/auth/csrf/',
+  '/auth/login/',
+  '/auth/register/',
+  '/auth/google/',
+  '/auth/farmer/send-otp/',
+  '/auth/farmer/verify-otp/',
+  '/auth/token/refresh/',
+  '/auth/logout/',
+];
 
 export function resolveMediaUrl(url) {
   if (!url) return null;
@@ -11,15 +28,46 @@ export function resolveMediaUrl(url) {
   return `${mediaBase}${path}`;
 }
 
-API.interceptors.request.use(config => {
-  const token = localStorage.getItem('token');
-  if (token) config.headers.Authorization = `Bearer ${token}`;
+API.interceptors.request.use(async config => {
+  const method = (config.method || 'get').toLowerCase();
+  if (!SAFE_METHODS.has(method)) {
+    if (!csrfToken) {
+      if (!csrfRequest) {
+        csrfRequest = API.get('/auth/csrf/')
+          .then(response => { csrfToken = response.data.csrfToken; })
+          .finally(() => { csrfRequest = null; });
+      }
+      await csrfRequest;
+    }
+    config.headers['X-CSRFToken'] = csrfToken;
+  }
   return config;
 });
 
 API.interceptors.response.use(
   response => response,
   error => {
+    const originalRequest = error.config;
+    const shouldRefresh = error.response?.status === 401
+      && originalRequest
+      && !originalRequest._retry
+      && !AUTH_FLOW_PATHS.some(path => originalRequest.url?.includes(path));
+    if (shouldRefresh) {
+      originalRequest._retry = true;
+      if (!refreshRequest) {
+        refreshRequest = API.post('/auth/token/refresh/')
+          .finally(() => { refreshRequest = null; });
+      }
+      return refreshRequest
+        .then(() => API(originalRequest))
+        .catch(refreshError => {
+          if (typeof window !== 'undefined') {
+            window.dispatchEvent(new Event('auth:expired'));
+          }
+          return Promise.reject(refreshError);
+        });
+    }
+
     if (error.response?.status === 429) {
       const retryAfter = error.response.data?.retry_after_seconds;
       const message = retryAfter
@@ -36,6 +84,7 @@ API.interceptors.response.use(
 );
 
 export const authAPI = {
+  logout: () => API.post('/auth/logout/'),
   register: (data) => API.post('/auth/register/', data),
   sendFarmerOTP: (data) => API.post('/auth/farmer/send-otp/', data),
   verifyFarmerOTP: (data) => API.post('/auth/farmer/verify-otp/', data),

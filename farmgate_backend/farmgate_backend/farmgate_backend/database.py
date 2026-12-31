@@ -15,7 +15,7 @@ def _use_sqlite() -> bool:
 
 
 def get_databases(base_dir: Path) -> dict:
-    conn_max_age = int(os.environ.get('DB_CONN_MAX_AGE', '600'))
+    conn_max_age = int(os.environ.get('DB_CONN_MAX_AGE', '60'))
     database_url = os.environ.get('DATABASE_URL', '').strip()
 
     if database_url:

@@ -104,8 +104,11 @@ Backend configuration is documented by the comments in `farmgate_backend/farmgat
 - `REDIS_URL`: shared Redis connection; recommended when running multiple backend workers.
 - `GOOGLE_OAUTH_CLIENT_ID`: OAuth client identifier used by the backend.
 - `THROTTLE_ANON`, `THROTTLE_USER`, `THROTTLE_AUTH`: API request rate limits.
+- `OTP_FALLBACK_TO_RESPONSE`: development-only option; do not enable outside local development.
 
 Frontend settings are prefixed with `VITE_` and are bundled into the browser application. Never place passwords, private API keys, or other secrets in frontend environment variables.
+The public farmer directory intentionally omits email addresses and phone numbers. Farmer OTPs and registration passwords are hashed in storage, and OTP requests fail closed if delivery is unavailable. Public catalog data cannot be made secret by encrypting it while still serving it publicly; deploy behind HTTPS and use provider-managed encryption for database storage and backups.
+Browser authentication uses HttpOnly, Secure-in-production JWT cookies with CSRF protection; configure the frontend origin in both `CORS_ALLOWED_ORIGINS` and `CSRF_TRUSTED_ORIGINS`. Login/register responses do not return bearer tokens to JavaScript. Apply migrations after deployment so refresh-token rotation and logout revocation tables are available.
 
 ## API Overview
 
@@ -119,8 +122,9 @@ All API routes use the `/api/` prefix. Authentication uses JWT access tokens.
 | Orders | `/api/orders/place/`, `/api/orders/my/`, `/api/orders/farmer/`, `/api/orders/<id>/` |
 | Django admin | `/admin/` |
 
-Product listing supports optional `category` and `farmer` query parameters. Authenticated requests should send `Authorization: Bearer <access-token>`.
+Product listing supports optional `category` and `farmer` query parameters. Browser clients authenticate with HttpOnly cookies and send the CSRF token on state-changing requests.
 Product listing also supports `search` and `sort` query parameters. Supported sort values are `newest`, `price_asc`, `price_desc`, and `rating`.
+The product catalog is paginated at 24 results per page (maximum 48 with `page_size`) and returns `count`, `next`, `previous`, and `results`; list results omit review bodies to keep responses small.
 Customers can cancel orders while they are `pending` or `confirmed`; cancellation automatically restores the reserved product stock. Farmers can update fulfillment statuses in valid sequence.
 
 ## Tests and Quality Checks
@@ -150,6 +154,7 @@ gunicorn -c gunicorn.conf.py farmgate_backend.wsgi:application
 ```
 
 Set `DEBUG=False`, a unique secret key, production database and Redis URLs, host/origin allowlists, and worker/thread settings for the deployment. Tune Gunicorn worker counts against the instance's CPU, memory, and database connection limits; a worker setting alone cannot guarantee a user capacity or response time.
+Use Redis for shared throttling across multiple backend workers/instances, and configure the database connection limit for the combined worker/thread count. Validate capacity using the isolated staging procedure in [the load-testing guide](farmgate_backend/farmgate_backend/LOAD_TESTING.md); 1000 simultaneous requests cannot be guaranteed by application code alone.
 
 For a repeatable 500-virtual-user staging test, follow [the backend load-testing guide](farmgate_backend/farmgate_backend/LOAD_TESTING.md). Use a production-like staging environment and evaluate latency percentiles, errors, CPU/memory, database connections, and Redis. The development setup and unit tests do not certify a sub-second response time or 500-user production capacity.
 

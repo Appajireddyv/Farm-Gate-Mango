@@ -6,15 +6,15 @@ services:
   db:
     image: postgres:16-alpine
     environment:
-      POSTGRES_DB: farmgate
-      POSTGRES_USER: farmgate
-      POSTGRES_PASSWORD: farmgate
+      POSTGRES_DB: ${DB_NAME:-farmgate}
+      POSTGRES_USER: ${DB_USER:-farmgate}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in the backend .env file}
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U farmgate -d farmgate"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-farmgate} -d ${DB_NAME:-farmgate}"]
       interval: 5s
       timeout: 5s
       retries: 5
@@ -22,7 +22,7 @@ services:
   redis:
     image: redis:7-alpine
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     command: redis-server --appendonly yes

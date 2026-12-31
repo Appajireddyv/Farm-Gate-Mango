@@ -2,7 +2,16 @@ from rest_framework import generics, permissions, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
+from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.views import TokenRefreshView
+from django.conf import settings
 from django.contrib.auth import authenticate
+from django.contrib.auth.hashers import check_password, make_password
+from django.db import transaction
+from django.middleware.csrf import get_token
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_protect, ensure_csrf_cookie
+from farmgate_backend.auth_cookies import clear_auth_cookies, set_auth_cookies
 from farmgate_backend.throttling import AuthRateThrottle
 from .models import User, RegistrationOTP
 from .serializers import (
@@ -12,9 +21,16 @@ from .serializers import (
     FarmerVerifyOTPSerializer,
     GoogleOAuthSerializer,
     LoginSerializer,
+    PublicFarmerSerializer,
 )
-from .otp_utils import generate_otp, send_otp_sms
+from .otp_utils import OTPDeliveryError, generate_otp, send_otp_sms
 from .oauth_utils import verify_google_token
+
+
+class CsrfProtectedMixin:
+    @method_decorator(csrf_protect)
+    def dispatch(self, *args, **kwargs):
+        return super().dispatch(*args, **kwargs)
 
 
 def _unique_username(base: str) -> str:
@@ -31,14 +47,65 @@ def _unique_username(base: str) -> str:
 
 def _auth_response(user):
     refresh = RefreshToken.for_user(user)
-    return Response({
-        'user': UserSerializer(user).data,
-        'access': str(refresh.access_token),
-        'refresh': str(refresh),
-    })
+    response = Response({'user': UserSerializer(user).data})
+    set_auth_cookies(response, str(refresh.access_token), str(refresh))
+    return response
 
 
-class GoogleOAuthView(APIView):
+class CsrfTokenView(APIView):
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    @method_decorator(ensure_csrf_cookie)
+    def get(self, request):
+        response = Response({'csrfToken': get_token(request)})
+        response['Cache-Control'] = 'no-store'
+        return response
+
+
+class LogoutView(CsrfProtectedMixin, APIView):
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    def post(self, request):
+        raw_refresh = request.COOKIES.get(settings.AUTH_REFRESH_COOKIE)
+        if raw_refresh:
+            try:
+                RefreshToken(raw_refresh).blacklist()
+            except TokenError:
+                pass
+        response = Response(status=status.HTTP_204_NO_CONTENT)
+        clear_auth_cookies(response)
+        return response
+
+
+class CookieTokenRefreshView(CsrfProtectedMixin, TokenRefreshView):
+    throttle_classes = [AuthRateThrottle]
+    permission_classes = [permissions.AllowAny]
+    authentication_classes = []
+
+    def post(self, request, *args, **kwargs):
+        raw_refresh = request.COOKIES.get(settings.AUTH_REFRESH_COOKIE)
+        if not raw_refresh:
+            return Response(
+                {'detail': 'Refresh token is missing.'},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+        serializer = self.get_serializer(data={'refresh': raw_refresh})
+        try:
+            serializer.is_valid(raise_exception=True)
+        except TokenError:
+            return Response(
+                {'detail': 'Refresh token is invalid or expired. Please sign in again.'},
+                status=status.HTTP_401_UNAUTHORIZED,
+            )
+        data = serializer.validated_data
+        response = Response({'detail': 'Session refreshed.'})
+        set_auth_cookies(response, data['access'], data.get('refresh', raw_refresh))
+        return response
+
+
+class GoogleOAuthView(CsrfProtectedMixin, APIView):
     permission_classes = [permissions.AllowAny]
     throttle_classes = [AuthRateThrottle]
 
@@ -97,7 +164,7 @@ class GoogleOAuthView(APIView):
         return _auth_response(user)
 
 
-class RegisterView(generics.CreateAPIView):
+class RegisterView(CsrfProtectedMixin, generics.CreateAPIView):
     serializer_class = RegisterSerializer
     permission_classes = [permissions.AllowAny]
     throttle_classes = [AuthRateThrottle]
@@ -107,14 +174,15 @@ class RegisterView(generics.CreateAPIView):
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
         refresh = RefreshToken.for_user(user)
-        return Response({
-            'user': UserSerializer(user).data,
-            'access': str(refresh.access_token),
-            'refresh': str(refresh),
-        }, status=status.HTTP_201_CREATED)
+        response = Response(
+            {'user': UserSerializer(user).data},
+            status=status.HTTP_201_CREATED,
+        )
+        set_auth_cookies(response, str(refresh.access_token), str(refresh))
+        return response
 
 
-class FarmerSendOTPView(APIView):
+class FarmerSendOTPView(CsrfProtectedMixin, APIView):
     permission_classes = [permissions.AllowAny]
     throttle_classes = [AuthRateThrottle]
 
@@ -126,13 +194,23 @@ class FarmerSendOTPView(APIView):
         otp = generate_otp()
 
         RegistrationOTP.objects.filter(phone=phone, is_used=False).update(is_used=True)
-        RegistrationOTP.objects.create(
+        registration_data = dict(serializer.validated_data)
+        registration_data['password'] = make_password(registration_data['password'])
+        otp_record = RegistrationOTP.objects.create(
             phone=phone,
-            otp=otp,
-            registration_data=serializer.validated_data,
+            otp=make_password(otp),
+            registration_data=registration_data,
         )
 
-        extra = send_otp_sms(phone, otp, email=email)
+        try:
+            extra = send_otp_sms(phone, otp, email=email)
+        except OTPDeliveryError:
+            otp_record.is_used = True
+            otp_record.save(update_fields=['is_used'])
+            return Response(
+                {'error': 'OTP delivery is unavailable. Please try again later.'},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
         response = {
             'message': 'OTP sent to your mobile number.',
             'phone': phone,
@@ -142,7 +220,7 @@ class FarmerSendOTPView(APIView):
         return Response(response, status=status.HTTP_200_OK)
 
 
-class FarmerVerifyOTPView(APIView):
+class FarmerVerifyOTPView(CsrfProtectedMixin, APIView):
     permission_classes = [permissions.AllowAny]
     throttle_classes = [AuthRateThrottle]
 
@@ -152,41 +230,48 @@ class FarmerVerifyOTPView(APIView):
         phone = serializer.validated_data['phone']
         otp = serializer.validated_data['otp']
 
-        otp_record = (
-            RegistrationOTP.objects.filter(phone=phone, is_used=False)
-            .order_by('-created_at')
-            .first()
-        )
-        if not otp_record or not otp_record.is_valid():
-            return Response(
-                {'error': 'OTP expired or not found. Please request a new one.'},
-                status=status.HTTP_400_BAD_REQUEST,
+        with transaction.atomic():
+            otp_record = (
+                RegistrationOTP.objects.select_for_update()
+                .filter(phone=phone, is_used=False)
+                .order_by('-created_at')
+                .first()
             )
-        if otp_record.otp != otp:
-            return Response(
-                {'error': 'Invalid OTP. Please try again.'},
-                status=status.HTTP_400_BAD_REQUEST,
-            )
+            if not otp_record or not otp_record.is_valid():
+                return Response(
+                    {'error': 'OTP expired or not found. Please request a new one.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if not check_password(otp, otp_record.otp):
+                otp_record.attempts += 1
+                if otp_record.attempts >= 5:
+                    otp_record.is_used = True
+                otp_record.save(update_fields=['attempts', 'is_used'])
+                return Response(
+                    {'error': 'Invalid OTP. Please try again.'},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
 
-        data = dict(otp_record.registration_data)
-        password = data.pop('password')
-        data.pop('role', None)  # Remove role if present, as we're setting it explicitly
-        user = User(role='farmer', is_verified=True, **data)
-        user.set_password(password)
-        user.save()
+            data = dict(otp_record.registration_data)
+            encoded_password = data.pop('password')
+            data.pop('role', None)
+            user = User(role='farmer', is_verified=True, **data)
+            user.password = encoded_password
+            user.save()
 
-        otp_record.is_used = True
-        otp_record.save(update_fields=['is_used'])
+            otp_record.is_used = True
+            otp_record.save(update_fields=['is_used'])
 
         refresh = RefreshToken.for_user(user)
-        return Response({
-            'user': UserSerializer(user).data,
-            'access': str(refresh.access_token),
-            'refresh': str(refresh),
-        }, status=status.HTTP_201_CREATED)
+        response = Response(
+            {'user': UserSerializer(user).data},
+            status=status.HTTP_201_CREATED,
+        )
+        set_auth_cookies(response, str(refresh.access_token), str(refresh))
+        return response
 
 
-class LoginView(APIView):
+class LoginView(CsrfProtectedMixin, APIView):
     permission_classes = [permissions.AllowAny]
     throttle_classes = [AuthRateThrottle]
 
@@ -224,6 +309,6 @@ class ProfileView(generics.RetrieveUpdateAPIView):
 
 
 class FarmerListView(generics.ListAPIView):
-    serializer_class = UserSerializer
+    serializer_class = PublicFarmerSerializer
     permission_classes = [permissions.AllowAny]
     queryset = User.objects.filter(role='farmer')

@@ -1,6 +1,6 @@
 import logging
-import random
 import re
+import secrets
 
 from django.conf import settings
 from django.core.mail import send_mail
@@ -8,6 +8,10 @@ from django.core.mail import send_mail
 logger = logging.getLogger(__name__)
 
 PHONE_RE = re.compile(r'^\d{10}$')
+
+
+class OTPDeliveryError(Exception):
+    pass
 
 
 def normalize_phone(phone):
@@ -22,21 +26,24 @@ def validate_phone(phone):
 
 
 def generate_otp():
-    return f'{random.randint(100000, 999999)}'
+    return f'{secrets.randbelow(900000) + 100000}'
 
 
 def send_otp_sms(phone, otp, email=None):
     logger.info('OTP dispatched to %s', f'***{phone[-4:]}' if len(phone) >= 4 else '***')
 
     recipient_email = (email or '').strip().lower()
-    fallback_to_response = getattr(settings, 'OTP_FALLBACK_TO_RESPONSE', True)
+    fallback_to_response = (
+        getattr(settings, 'DEBUG', False)
+        and getattr(settings, 'OTP_FALLBACK_TO_RESPONSE', False)
+    )
     email_backend = str(getattr(settings, 'EMAIL_BACKEND', '')).lower()
     email_host = str(getattr(settings, 'EMAIL_HOST', '')).strip()
     from_email = getattr(settings, 'DEFAULT_FROM_EMAIL', None)
 
     if recipient_email and from_email:
         if email_backend.endswith('smtp.emailbackend') and not email_host:
-            logger.warning('SMTP email host is not configured; returning OTP in response instead.')
+            logger.warning('SMTP email host is not configured for OTP delivery.')
         else:
             try:
                 send_mail(
@@ -51,8 +58,11 @@ def send_otp_sms(phone, otp, email=None):
                 )
                 return {}
             except Exception as exc:
-                logger.warning('OTP email delivery failed: %s', exc)
+                logger.error('Farmer registration OTP email delivery failed.')
+                if fallback_to_response:
+                    return {'debug_otp': otp}
+                raise OTPDeliveryError('OTP could not be delivered. Please try again later.') from exc
 
-    if getattr(settings, 'DEBUG', False) or fallback_to_response:
+    if fallback_to_response:
         return {'debug_otp': otp}
-    return {}
+    raise OTPDeliveryError('OTP could not be delivered. Please try again later.')

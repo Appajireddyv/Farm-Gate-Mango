@@ -1,10 +1,11 @@
 from django.conf import settings
+from django.contrib.auth.hashers import make_password
 from django.core import mail
 from django.test import SimpleTestCase, TestCase, override_settings
-from rest_framework.test import APITestCase
-from .models import User
+from rest_framework.test import APIClient, APITestCase
+from .models import RegistrationOTP, User
 
-from .otp_utils import send_otp_sms
+from .otp_utils import OTPDeliveryError, send_otp_sms
 
 
 class LoadConfigurationTests(SimpleTestCase):
@@ -40,9 +41,117 @@ class OTPUtilsTests(TestCase):
         OTP_FALLBACK_TO_RESPONSE=True,
     )
     def test_send_otp_sms_returns_debug_code_when_email_is_unavailable(self):
+        with self.assertRaises(OTPDeliveryError):
+            send_otp_sms('9876543210', '123456', email='farmer@example.com')
+
+    @override_settings(
+        DEBUG=True,
+        EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend',
+        EMAIL_HOST='',
+        DEFAULT_FROM_EMAIL='noreply@example.com',
+        OTP_FALLBACK_TO_RESPONSE=True,
+    )
+    def test_debug_otp_response_requires_explicit_development_opt_in(self):
         response = send_otp_sms('9876543210', '123456', email='farmer@example.com')
 
         self.assertEqual(response, {'debug_otp': '123456'})
+
+    @override_settings(
+        DEBUG=False,
+        EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend',
+        EMAIL_HOST='',
+        DEFAULT_FROM_EMAIL='noreply@example.com',
+        OTP_FALLBACK_TO_RESPONSE=False,
+    )
+    def test_otp_send_endpoint_never_returns_code_when_delivery_is_unavailable(self):
+        response = self.client.post('/api/auth/farmer/send-otp/', {
+            'username': 'newfarmer',
+            'email': 'farmer@example.com',
+            'password': 'long-secure-password',
+            'first_name': 'New',
+            'last_name': 'Farmer',
+            'phone': '9876543210',
+        }, format='json')
+
+        self.assertEqual(response.status_code, 503)
+        self.assertNotIn('debug_otp', response.data)
+        self.assertTrue(
+            RegistrationOTP.objects.filter(phone='9876543210', is_used=True).exists()
+        )
+
+    @override_settings(
+        DEBUG=True,
+        EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend',
+        EMAIL_HOST='',
+        DEFAULT_FROM_EMAIL='noreply@example.com',
+        OTP_FALLBACK_TO_RESPONSE=True,
+    )
+    def test_farmer_registration_uses_hashed_otp_and_password(self):
+        registration = {
+            'username': 'newfarmer',
+            'email': 'farmer@example.com',
+            'password': 'long-secure-password',
+            'first_name': 'New',
+            'last_name': 'Farmer',
+            'phone': '9876543210',
+        }
+        send_response = self.client.post(
+            '/api/auth/farmer/send-otp/',
+            registration,
+            format='json',
+        )
+
+        self.assertEqual(send_response.status_code, 200)
+        code = send_response.data['debug_otp']
+        record = RegistrationOTP.objects.get(phone='9876543210')
+        self.assertNotEqual(record.otp, code)
+        self.assertNotEqual(record.registration_data['password'], registration['password'])
+
+        verify_response = self.client.post('/api/auth/farmer/verify-otp/', {
+            'phone': '9876543210',
+            'otp': code,
+        }, format='json')
+
+        self.assertEqual(verify_response.status_code, 201)
+        farmer = User.objects.get(username='newfarmer')
+        self.assertTrue(farmer.check_password(registration['password']))
+
+    def test_invalid_otp_attempts_are_limited(self):
+        record = RegistrationOTP.objects.create(
+            phone='9876543210',
+            otp=make_password('123456'),
+            registration_data={},
+        )
+
+        for _ in range(5):
+            response = self.client.post('/api/auth/farmer/verify-otp/', {
+                'phone': '9876543210',
+                'otp': '000000',
+            }, format='json')
+            self.assertEqual(response.status_code, 400)
+
+        record.refresh_from_db()
+        self.assertEqual(record.attempts, 5)
+        self.assertTrue(record.is_used)
+
+
+class PublicFarmerDirectoryTests(APITestCase):
+    def test_public_directory_does_not_expose_email_or_phone(self):
+        User.objects.create_user(
+            username='public-farmer',
+            email='private@example.com',
+            phone='9876543210',
+            role='farmer',
+            village='Mango Village',
+        )
+
+        response = self.client.get('/api/auth/farmers/')
+
+        self.assertEqual(response.status_code, 200)
+        farmer_data = response.data[0]
+        self.assertEqual(farmer_data['village'], 'Mango Village')
+        self.assertNotIn('email', farmer_data)
+        self.assertNotIn('phone', farmer_data)
 
 
 class ProfileUpdateTests(APITestCase):
@@ -78,3 +187,90 @@ class ProfileUpdateTests(APITestCase):
         }, format='json')
 
         self.assertEqual(response.status_code, 400)
+
+
+class HttpOnlyAuthCookieTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username='cookie-user',
+            email='cookie@example.com',
+            password='strong-test-password',
+        )
+        self.client = APIClient(enforce_csrf_checks=True)
+        csrf_response = self.client.get('/api/auth/csrf/')
+        self.csrf_token = csrf_response.data['csrfToken']
+
+    @override_settings(AUTH_COOKIE_SECURE=True, AUTH_COOKIE_SAMESITE='None')
+    def test_login_refresh_and_logout_use_http_only_cookies(self):
+        login = self.client.post(
+            '/api/auth/login/',
+            {'username': 'cookie-user', 'password': 'strong-test-password'},
+            format='json',
+            HTTP_X_CSRFTOKEN=self.csrf_token,
+            HTTP_ORIGIN='http://localhost:5173',
+        )
+
+        self.assertEqual(login.status_code, 200)
+        self.assertIn('user', login.data)
+        self.assertNotIn('access', login.data)
+        self.assertNotIn('refresh', login.data)
+        self.assertTrue(login.cookies[settings.AUTH_ACCESS_COOKIE]['httponly'])
+        self.assertTrue(login.cookies[settings.AUTH_REFRESH_COOKIE]['httponly'])
+        self.assertTrue(login.cookies[settings.AUTH_ACCESS_COOKIE]['secure'])
+        self.assertEqual(login.cookies[settings.AUTH_ACCESS_COOKIE]['samesite'], 'None')
+        self.assertEqual(self.client.get('/api/auth/profile/').status_code, 200)
+
+        refresh = self.client.post(
+            '/api/auth/token/refresh/',
+            {},
+            format='json',
+            HTTP_X_CSRFTOKEN=self.csrf_token,
+            HTTP_ORIGIN='http://localhost:5173',
+        )
+        self.assertEqual(refresh.status_code, 200)
+        self.assertNotIn('access', refresh.data)
+        self.assertTrue(refresh.cookies[settings.AUTH_REFRESH_COOKIE]['httponly'])
+
+        logout = self.client.post(
+            '/api/auth/logout/',
+            {},
+            format='json',
+            HTTP_X_CSRFTOKEN=self.csrf_token,
+            HTTP_ORIGIN='http://localhost:5173',
+        )
+        self.assertEqual(logout.status_code, 204)
+        self.assertEqual(self.client.get('/api/auth/profile/').status_code, 401)
+
+        rejected_refresh = APIClient().post(
+            '/api/auth/token/refresh/',
+            {},
+            format='json',
+            HTTP_COOKIE=f'{settings.AUTH_REFRESH_COOKIE}={refresh.cookies[settings.AUTH_REFRESH_COOKIE].value}',
+        )
+        self.assertEqual(rejected_refresh.status_code, 401)
+
+    def test_cookie_authenticated_mutation_requires_csrf_token(self):
+        login = self.client.post(
+            '/api/auth/login/',
+            {'username': 'cookie-user', 'password': 'strong-test-password'},
+            format='json',
+            HTTP_X_CSRFTOKEN=self.csrf_token,
+            HTTP_ORIGIN='http://localhost:5173',
+        )
+        self.assertEqual(login.status_code, 200)
+
+        rejected = self.client.patch(
+            '/api/auth/profile/',
+            {'first_name': 'Rejected'},
+            format='json',
+        )
+        self.assertEqual(rejected.status_code, 403)
+
+        accepted = self.client.patch(
+            '/api/auth/profile/',
+            {'first_name': 'Accepted'},
+            format='json',
+            HTTP_X_CSRFTOKEN=self.csrf_token,
+            HTTP_ORIGIN='http://localhost:5173',
+        )
+        self.assertEqual(accepted.status_code, 200)

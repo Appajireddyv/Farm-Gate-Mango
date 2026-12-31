@@ -1,14 +1,22 @@
 from rest_framework import generics, permissions, status
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from django.db.models import Avg, Q
 from .models import Product, ProductReview
 from .serializers import (
     ProductSerializer,
+    ProductListSerializer,
     ProductReviewSerializer,
     ProductReviewCreateSerializer,
     CATEGORY_CHOICES,
 )
+
+
+class ProductCatalogPagination(PageNumberPagination):
+    page_size = 24
+    page_size_query_param = 'page_size'
+    max_page_size = 48
 
 
 class IsFarmerOrReadOnly(permissions.BasePermission):
@@ -26,11 +34,12 @@ class IsProductOwnerOrReadOnly(permissions.BasePermission):
 
 
 class ProductListCreateView(generics.ListCreateAPIView):
-    serializer_class = ProductSerializer
+    serializer_class = ProductListSerializer
     permission_classes = [IsFarmerOrReadOnly]
+    pagination_class = ProductCatalogPagination
 
     def get_queryset(self):
-        qs = Product.objects.filter(is_available=True).select_related('farmer').prefetch_related('reviews__customer')
+        qs = Product.objects.filter(is_available=True).select_related('farmer')
         category = self.request.query_params.get('category')
         farmer_id = self.request.query_params.get('farmer')
         search = self.request.query_params.get('search', '').strip()

@@ -5,6 +5,7 @@ import { useCart } from '../context/CartContext';
 import { ShoppingCart, User, LogOut, Plus, LayoutDashboard, Menu, X } from 'lucide-react';
 import logo from '../assets/logo.jpeg';
 import { resolveMediaUrl } from '../api';
+import toast from 'react-hot-toast';
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -16,7 +17,14 @@ export default function Navbar() {
     : '';
   const profilePic = resolveMediaUrl(user?.profile_pic);
 
-  const handleLogout = () => { logout(); navigate('/', { replace: true }); };
+  const handleLogout = async () => {
+    try {
+      await logout();
+      navigate('/', { replace: true });
+    } catch {
+      toast.error('Could not complete logout. Please try again.');
+    }
+  };
   const toggleMenu = () => setMenuOpen(open => !open);
 
   return (

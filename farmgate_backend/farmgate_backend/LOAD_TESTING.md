@@ -16,20 +16,23 @@ backend. Keep normal rate limits enabled in production. Ensure `DATABASE_URL`
 points to PostgreSQL and `REDIS_URL` points to shared Redis when testing a
 multi-worker deployment.
 
-Run 500 virtual users, ramping up by 25 users per second for five minutes:
+Run 1000 virtual users, ramping up by 100 users per second for three minutes:
 
 ```powershell
-locust -f locustfile.py --host https://YOUR-STAGING-HOST --headless -u 500 -r 25 --run-time 5m --html farmgate-load-report.html
+locust -f locustfile.py --host https://YOUR-STAGING-HOST --headless -u 1000 -r 100 --run-time 3m --html farmgate-load-report.html
 ```
 
 Review the report for `/api/products/`. A useful initial acceptance target is
 zero failed requests and p95 response time below 1 second for the full run.
 Also inspect host CPU/memory, database connections/CPU, and Redis metrics. The
-500 users here are active virtual users with a 1-3 second think time, not 500
-requests guaranteed to arrive in the exact same instant. Increase the request
-rate separately if that is the traffic pattern you need to support.
+1000 users here are active virtual users with a 1-3 second think time, not 1000
+requests guaranteed to arrive in the exact same instant. Use a separate burst
+test if the expected pattern is 1000 requests arriving at once. Do not claim
+capacity based on virtual-user count alone.
 
 Gunicorn worker and thread counts are controlled by `WEB_CONCURRENCY` and
 `GUNICORN_THREADS` in `gunicorn.conf.py`; tune them against measured CPU,
 memory, and database connection limits rather than setting them from user count
-alone.
+alone. Each worker thread may hold a database connection. For multiple backend
+instances, use a shared Redis instance for consistent rate limiting and ensure
+the sum of worker-thread connections stays below the database connection cap.
